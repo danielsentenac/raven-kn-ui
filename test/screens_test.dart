@@ -349,6 +349,25 @@ void main() {
     await shot(t, 'settings', const SettingsScreen(), phone);
   });
 
+  testWidgets('the end of a long circular is not left under the Android navigation bar', (t) async {
+    for (final size in const [Size(412, 900), Size(900, 412)]) {
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      t.view.padding = const FakeViewPadding(bottom: 48); // the navigation bar, drawn over the application
+      addTearDown(t.view.reset);
+      final st = AppState(Archive.memory());
+      final body = '${List.generate(200, (i) => 'Line $i of the circular, long enough to wrap on a narrow screen and go on.').join('\n')}\nLAST LINE';
+      st.archive.putDoc('circular/999', {'id': 999, 'subject': 'GRB 261017A: test', 'time': '2026-10-17T00:00:00Z', 'body': body});
+      await t.pumpWidget(const SizedBox());
+      await t.pumpWidget(AppScope(state: st, child: const MaterialApp(builder: clearOfSystemBars, home: CircularScreen(999))));
+      await t.pumpAndSettle();
+      final sc = t.state<ScrollableState>(find.byType(Scrollable).first);
+      sc.position.jumpTo(sc.position.maxScrollExtent);
+      await t.pumpAndSettle();
+      expect(t.getRect(find.textContaining('LAST LINE')).bottom, lessThanOrEqualTo(size.height - 48), reason: '$size');
+    }
+  });
+
   testWidgets('a transient ready for a search is announced until it is opened', (t) async {
     final s3 = AppState(Archive.memory(), clientFactory: () => fixtureServer());
     s3.saveSettings(serverUrl: 'http://server:8765', token: 'lvktok', portalUrl: 'https://portal.example/login');

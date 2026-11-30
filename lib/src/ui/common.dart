@@ -78,6 +78,14 @@ class StatusChip extends StatelessWidget {
   }
 }
 
+/// Keeps every screen clear of the system bars at the bottom and on the sides
+/// (`MaterialApp.builder`). Android draws the application under its navigation
+/// bar; a list with its own padding does not make room for it, and its last
+/// lines stayed under the bar, out of reach of the scroll. The top is left to
+/// the app bars.
+Widget clearOfSystemBars(BuildContext context, Widget? child) => ColoredBox(
+    color: Theme.of(context).colorScheme.surface, child: SafeArea(top: false, child: child ?? const SizedBox.shrink()));
+
 IconData kindIcon(String kind) => switch (kind) {
       'optical_new' => Icons.fiber_new,
       'optical_update' => Icons.add_chart,

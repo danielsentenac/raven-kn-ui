@@ -47,6 +47,7 @@ class LogbookApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: theme(Brightness.light),
         darkTheme: theme(Brightness.dark),
+        builder: clearOfSystemBars,
         home: const Shell(),
       ),
     );
