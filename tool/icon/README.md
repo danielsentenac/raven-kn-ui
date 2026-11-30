@@ -16,3 +16,7 @@ for spec in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432;
   inkscape foreground.svg --export-type=png --export-filename=$R/ic_launcher_foreground.png -w $a
 done
 ```
+
+The Linux desktop launcher uses the same icon: copy `kilonova.svg` to
+`~/.local/share/icons/hicolor/scalable/apps/org.ravenkn.raven_kn_logbook.svg`.
+`raven_on_logbook.svg` is the icon the launcher had before (a raven on a logbook), kept here.
