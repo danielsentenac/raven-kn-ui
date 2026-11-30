@@ -67,8 +67,16 @@ flutter build apk --release        # build/app/outputs/flutter-apk/app-release.a
 flutter test                       # unit tests, and screenshots of every screen in build/screenshots/
 ```
 
-The release APK is signed with the debug key of the Flutter template; set a signing key in
-`android/app/build.gradle.kts` before distributing it. Plain-HTTP servers are allowed
+**Updating the Android application without setting it up again.** The settings (server, tokens, portal
+login, email alerts) and the copy of the logbook are in the private storage of the application; Android
+keeps them when an APK is installed over it, and removes them when the application is uninstalled. An
+update installs over it only if it is signed with the same key and its build number is not lower. So build
+the APK with `tool/build_apk.sh`: it numbers the build with the date and hour, and refuses the APK when it
+is not signed with the key of the installed applications (`tool/apk_signer.sha256`). The key is named in
+`android/key.properties` (not in git: `storeFile`, `storePassword`, `keyAlias`, `keyPassword`); it is the
+debug key of the machine that built the first APK, copied to `~/.config/raven_kn_android_signing.jks`.
+Keep that file: an APK signed with another key cannot update the installed applications. On the phone,
+install the update over the application; do not uninstall it first. Plain-HTTP servers are allowed
 (`usesCleartextTraffic`), since the service is reached inside the Virgo network.
 
 `sqlite3` is kept at version 2 and two `path_provider` implementations are pinned in `pubspec.yaml`:
