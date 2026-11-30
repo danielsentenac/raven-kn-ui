@@ -2,7 +2,9 @@
 
 A logbook of the [RAVEN-KN](https://github.com/danielsentenac/raven-kn) pipeline for Android and Linux
 (Flutter). It copies the pipeline's journal from `raven-kn serve` when it is opened or when Sync is
-pressed, keeps the copy for good, and shows it offline. It sends no notification.
+pressed, keeps the copy for good, and shows it offline. It sends no notification itself; in Settings,
+"Email alerts" asks the server to mail an address for each new candidate, for each change of status of a
+candidate, or both (the server sends them, also when the application is closed).
 
 | Screen | Shows |
 |---|---|
@@ -10,7 +12,7 @@ pressed, keeps the copy for good, and shows it offline. It sends no notification
 | Candidates | the follow-ups the pipeline labels as candidates (or all follow-ups): their alerts named by detection type (optical, GW, GRB, neutrino), what started them, why they are candidates; for each alert, what the GCN Circulars report (number, optical detection or upper limits, redshift), and whether that redshift puts a GRB within the range of a GW search or too far; one page per follow-up with its steps, log, light curve (with, apart, the magnitudes reported in GCN Circulars, not verified), search and PE results, sky view, the circulars of each alert with their text, and four tabs with what those circulars report, read from their text and not verified: prompt emission (T90, fluence, peak flux, peak energy, spectral index), afterglow (decay index, X-ray and radio fluxes, magnitudes), spectroscopy (redshift, lines, host), each with the plots and pages its circulars link to (the plots are shown; the pages of telescopes and collaborations are left out), available data (the data files linked, such as FITS sky maps); the sky maps linked in circulars are shown under the sky view; for an optical transient, a Brokers tab with the object each alert broker (Lasair, Fink, ALeRCE, ANTARES) has at its position, its classification and the host it proposes |
 | Sky | candidates: first selector, the candidate; second selector, the alerts of that candidate only. Alerts without candidate: a type selector (GW, GRB, X-ray, optical, neutrino, radio), a date selector (UTC days) and the list of the alerts, newest first; each alert chosen is added to the map over those already there, and they are removed one by one or with "Clear map". The GW localisation (any stored version) is named on the map; all-sky or zoomed. Under the map, what the GCN Circulars report about each alert shown, which opens the list of its circulars |
 | System | link to the server, listeners, age of the run copy, outages and errors |
-| Settings | server address, LVK Targeted search token (the reading token), Virgo Targeted search token, portal address; export to JSON or CSV |
+| Settings | email alerts (address, new candidates, status updates), server address, LVK Targeted search token (the reading token), Virgo Targeted search token, portal address; export to JSON or CSV |
 
 The GCN Circulars are linked to the alerts and labelled by the pipeline (keyword rules, see its
 `docs/listener.md`); with a server that does not read them, nothing about circulars is shown.

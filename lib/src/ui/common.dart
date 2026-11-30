@@ -107,6 +107,7 @@ IconData kindIcon(String kind) => switch (kind) {
       'kafka_error' => Icons.wifi_off,
       'topics_missing' => Icons.leak_remove,
       'topics_added' => Icons.leak_add,
+      'subscribers_mailed' => Icons.mail_outline,
       'message_failed' => Icons.report,
       _ => Icons.notes,
     };

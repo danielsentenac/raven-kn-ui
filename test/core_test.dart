@@ -304,6 +304,43 @@ void main() {
       expect(s.virgoSearchStatus, isNull);
     });
 
+    test('email alerts are set on the server, moved to another address and stopped', () async {
+      final posts = <String>[];
+      var code = 200;
+      final s = make(client: () => MockClient((req) async {
+            expect(req.headers['Authorization'], 'Bearer lvktok');
+            expect(req.url.path, '/api/subscription');
+            posts.add(req.body);
+            if (code == 404) return http.Response('{"service":"raven-kn","error":"not found"}', 404, headers: {'x-raven-kn': '1'});
+            if (code == 400) return http.Response('{"service":"raven-kn","error":"not an email address"}', 400, headers: {'x-raven-kn': '1'});
+            final b = jsonDecode(req.body) as Map;
+            return http.Response(
+                jsonEncode({'subscription': {'email': (b['email'] as String).toLowerCase(), 'new': b['new'], 'updates': b['updates'], 'mailed': true}}), 200,
+                headers: {'x-raven-kn': '1'});
+          }));
+      s.saveSettings(serverUrl: 'http://server:8765', token: 'lvktok', portalUrl: '');
+      expect((await s.saveEmailAlerts(email: '', onNew: true, onUpdates: true)).ok, isFalse);
+      expect(posts, isEmpty);
+      var r = await s.saveEmailAlerts(email: ' Me@Example.org ', onNew: true, onUpdates: false);
+      expect(r.ok, isTrue);
+      expect(r.message, contains('confirmation to me@example.org'));
+      expect((s.alertEmail, s.alertNew, s.alertUpdates), ('me@example.org', true, false));
+      // another address: the first one is stopped, then the new one set
+      posts.clear();
+      r = await s.saveEmailAlerts(email: 'other@example.org', onNew: true, onUpdates: true);
+      expect(posts, ['{"email":"me@example.org","new":false,"updates":false}', '{"email":"other@example.org","new":true,"updates":true}']);
+      expect((s.alertEmail, s.alertUpdates), ('other@example.org', true));
+      code = 400;
+      r = await s.saveEmailAlerts(email: 'other@example.org', onNew: true, onUpdates: false);
+      expect((r.ok, r.message), (false, 'not an email address'));
+      expect(s.alertUpdates, isTrue); // nothing changed here
+      code = 404;
+      expect((await s.saveEmailAlerts(email: 'other@example.org', onNew: true, onUpdates: false)).message, contains('older version'));
+      code = 200;
+      r = await s.saveEmailAlerts(email: 'other@example.org', onNew: false, onUpdates: false);
+      expect((r.ok, r.message, s.alertEmail), (true, 'Email alerts stopped.', ''));
+    });
+
     test('a targeted search is asked for with both tokens; a refusal gives its reason', () async {
       final posts = <(String, String, String?)>[];
       var answer = http.Response('{"launch":{"id":"X","status":"requested"}}', 200, headers: {'x-raven-kn': '1'});

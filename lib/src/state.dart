@@ -83,6 +83,58 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
+  /// Address the server mails about the candidates, as last saved; empty when none.
+  String get alertEmail => archive.meta('alert_email') ?? '';
+
+  /// A mail when a follow-up becomes a candidate.
+  bool get alertNew => archive.meta('alert_new') == '1';
+
+  /// A mail when the status of a candidate changes.
+  bool get alertUpdates => archive.meta('alert_updates') == '1';
+
+  /// Asks the server to mail [email] about the candidates: each new one ([onNew]),
+  /// each change of status ([onUpdates]); both false stops the mails. The server
+  /// sends them and keeps the address. Returns whether it was set and what to tell.
+  Future<({bool ok, String message})> saveEmailAlerts({required String email, required bool onNew, required bool onUpdates}) async {
+    final address = email.trim();
+    final on = onNew || onUpdates;
+    if (address.isEmpty && alertEmail.isEmpty) return (ok: false, message: 'Give an address.');
+    if (address.isEmpty && on) return (ok: false, message: 'Give an address.');
+    final api = Api(serverUrl, token, client: clientFactory?.call(), virgoSearchToken: virgoSearchToken);
+    try {
+      // another address than the one saved: the previous one stops receiving
+      if (alertEmail.isNotEmpty && alertEmail != address.toLowerCase() && (alertNew || alertUpdates)) {
+        await api.postJson('/api/subscription', {'email': alertEmail, 'new': false, 'updates': false});
+      }
+      if (address.isEmpty) {
+        _setAlerts('', false, false);
+        return (ok: true, message: 'Email alerts stopped.');
+      }
+      final r = (await api.postJson('/api/subscription', {'email': address, 'new': onNew, 'updates': onUpdates}))['subscription'] as Map;
+      _setAlerts(on ? r['email'] as String : '', r['new'] == true, r['updates'] == true);
+      if (!on) return (ok: true, message: 'Email alerts stopped.');
+      return (
+        ok: true,
+        message: r['mailed'] == true
+            ? 'Saved. The server sent a confirmation to ${r['email']}.'
+            : 'Saved, but the server could not send a mail: it may have no mail system.'
+      );
+    } on ApiException catch (e) {
+      return (ok: false, message: e.notFound ? 'This server does not send mails: it runs an older version.' : e.message);
+    } catch (e) {
+      return (ok: false, message: 'The request failed: $e');
+    } finally {
+      api.close();
+    }
+  }
+
+  void _setAlerts(String email, bool onNew, bool onUpdates) {
+    archive.setMeta('alert_email', email.isEmpty ? null : email);
+    archive.setMeta('alert_new', onNew ? '1' : '0');
+    archive.setMeta('alert_updates', onUpdates ? '1' : '0');
+    notifyListeners();
+  }
+
   void savePortalLogin({required String user, required String password, required bool auto, String? certName}) {
     archive.setMeta('portal_user', user.trim());
     archive.setMeta('portal_password', password);
@@ -106,6 +158,12 @@ class AppState extends ChangeNotifier {
       archive.clearData();
       batch = 0;
       lastSync = null;
+    }
+    if (_norm(serverUrl) != _norm(this.serverUrl)) {
+      // the email alerts were set on the previous server (which still sends them)
+      archive.setMeta('alert_email', null);
+      archive.setMeta('alert_new', null);
+      archive.setMeta('alert_updates', null);
     }
     archive.setMeta('server_url', serverUrl.trim());
     archive.setMeta('token', token.trim());

@@ -27,7 +27,7 @@ class LogEntry {
 /// Entries about the pipeline itself rather than about the sky.
 const systemKinds = {
   'listener_start', 'kafka_error', 'message_failed', 'journal_error', 'lookup_failed', 'run_failed', 'note',
-  'topics_missing', 'topics_added',
+  'topics_missing', 'topics_added', 'subscribers_mailed',
 };
 
 /// Kinds written by servers older than the rename of the optical transient.
@@ -42,7 +42,7 @@ const kindGroups = <String, Set<String>>{
   'Search and PE': {
     'run_submitted', 'run_start', 'run_stage', 'run_progress', 'run_end', 'run_failed', 'search_result', 'pe_result',
   },
-  'System': {'listener_start', 'kafka_error', 'message_failed', 'journal_error', 'note', 'topics_missing', 'topics_added'},
+  'System': {'listener_start', 'kafka_error', 'message_failed', 'journal_error', 'note', 'topics_missing', 'topics_added', 'subscribers_mailed'},
 };
 
 class LogQuery {

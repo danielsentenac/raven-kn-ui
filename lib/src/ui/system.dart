@@ -125,8 +125,10 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  TextEditingController? _url, _token, _virgo, _portal, _user, _pass, _cert;
-  bool? _auto;
+  TextEditingController? _url, _token, _virgo, _portal, _user, _pass, _cert, _mail;
+  bool? _auto, _mailNew, _mailUpdates;
+  bool _mailBusy = false, _mailOk = true;
+  String _mailMessage = '';
   bool _csv = false;
   DateTimeRange? _range;
   String? _optical;
@@ -140,6 +142,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _user?.dispose();
     _pass?.dispose();
     _cert?.dispose();
+    _mail?.dispose();
     super.dispose();
   }
 
@@ -179,6 +182,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _pass ??= TextEditingController(text: state.portalPassword);
     _cert ??= TextEditingController(text: state.portalCertName);
     _auto ??= state.portalAuto;
+    _mail ??= TextEditingController(text: state.alertEmail);
+    _mailNew ??= state.alertEmail.isEmpty ? true : state.alertNew;
+    _mailUpdates ??= state.alertEmail.isEmpty ? true : state.alertUpdates;
     final names = state.opticals.map((c) => c['name'] as String).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -258,6 +264,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   state.sync();
                 },
                 child: const Text('Save and sync'))),
+        const Divider(height: 40),
+        Text('Email alerts', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        TextField(controller: _mail, decoration: const InputDecoration(labelText: 'Address to alert', hintText: 'name@example.org', border: OutlineInputBorder()), keyboardType: TextInputType.emailAddress, autocorrect: false, enableSuggestions: false),
+        CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('New candidate'),
+            subtitle: const Text('When a follow-up becomes a candidate'),
+            value: _mailNew!,
+            onChanged: (v) => setState(() => _mailNew = v ?? false)),
+        CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('Candidate status updates'),
+            subtitle: const Text('A step changes status, ready for a search, an alert joins or leaves, no longer a candidate'),
+            value: _mailUpdates!,
+            onChanged: (v) => setState(() => _mailUpdates = v ?? false)),
+        Text(
+            state.alertEmail.isEmpty || !(state.alertNew || state.alertUpdates)
+                ? 'No email alert is set from this device.'
+                : 'Set: ${state.alertEmail} receives ${[if (state.alertNew) 'new candidates', if (state.alertUpdates) 'status updates'].join(' and ')}.',
+            style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 4),
+        Text('The server sends the mails, also when this application is closed, and keeps the address. '
+            'Untick both, or empty the address, and save to stop them.',
+            style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 8),
+        Row(children: [
+          FilledButton.tonalIcon(
+              onPressed: _mailBusy
+                  ? null
+                  : () async {
+                      setState(() => _mailBusy = true);
+                      final r = await state.saveEmailAlerts(email: _mail!.text, onNew: _mailNew!, onUpdates: _mailUpdates!);
+                      if (!mounted) return;
+                      setState(() {
+                        _mailBusy = false;
+                        _mailOk = r.ok;
+                        _mailMessage = r.message;
+                      });
+                    },
+              icon: const Icon(Icons.mail_outline, size: 18),
+              label: const Text('Save email alerts')),
+          const SizedBox(width: 12),
+          if (_mailMessage.isNotEmpty)
+            Expanded(child: Text(_mailMessage, style: TextStyle(color: _mailOk ? null : Palette.serious))),
+        ]),
         const Divider(height: 40),
         Text('Export the logbook', style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 8),
