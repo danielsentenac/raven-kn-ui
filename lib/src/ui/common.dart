@@ -81,6 +81,7 @@ class StatusChip extends StatelessWidget {
 IconData kindIcon(String kind) => switch (kind) {
       'optical_new' => Icons.fiber_new,
       'optical_update' => Icons.add_chart,
+      'boom_notice' => Icons.hub,
       'host_lookup' => Icons.travel_explore,
       'lookup_failed' => Icons.cloud_off,
       'gw_alert' => Icons.waves,
@@ -104,6 +105,8 @@ IconData kindIcon(String kind) => switch (kind) {
       'pe_result' => Icons.scatter_plot,
       'listener_start' => Icons.power_settings_new,
       'kafka_error' => Icons.wifi_off,
+      'topics_missing' => Icons.leak_remove,
+      'topics_added' => Icons.leak_add,
       'message_failed' => Icons.report,
       _ => Icons.notes,
     };

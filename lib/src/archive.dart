@@ -27,6 +27,7 @@ class LogEntry {
 /// Entries about the pipeline itself rather than about the sky.
 const systemKinds = {
   'listener_start', 'kafka_error', 'message_failed', 'journal_error', 'lookup_failed', 'run_failed', 'note',
+  'topics_missing', 'topics_added',
 };
 
 /// Kinds written by servers older than the rename of the optical transient.
@@ -34,14 +35,14 @@ const _oldKinds = {'candidate_new': 'optical_new', 'candidate_update': 'optical_
 
 /// Filter groups of the logbook.
 const kindGroups = <String, Set<String>>{
-  'Optical': {'optical_new', 'optical_update', 'host_lookup', 'lookup_failed'},
+  'Optical': {'optical_new', 'optical_update', 'boom_notice', 'host_lookup', 'lookup_failed'},
   'Alerts': {'gw_alert', 'gw_retraction', 'grb_notice', 'xray_position', 'nu_notice', 'nu_retraction', 'circular', 'grb_distance'},
   'Associations': {'grb_attached', 'grb_detached', 'nu_attached', 'nu_detached', 'coincidence'},
   'Decisions': {'decision', 'search_request'},
   'Search and PE': {
     'run_submitted', 'run_start', 'run_stage', 'run_progress', 'run_end', 'run_failed', 'search_result', 'pe_result',
   },
-  'System': {'listener_start', 'kafka_error', 'message_failed', 'journal_error', 'note'},
+  'System': {'listener_start', 'kafka_error', 'message_failed', 'journal_error', 'note', 'topics_missing', 'topics_added'},
 };
 
 class LogQuery {
