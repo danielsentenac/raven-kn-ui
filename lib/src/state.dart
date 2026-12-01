@@ -128,6 +128,63 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// A notification on this device for each new candidate, also when the application
+  /// is closed: the system then runs [checkNewCandidates] from time to time.
+  bool get notifyNew => archive.meta('notify_new') == '1';
+
+  void setNotifyNew(bool on) {
+    archive.setMeta('notify_new', on ? '1' : '0');
+    notifyListeners();
+  }
+
+  /// Ids of the follow-ups that were candidates when last read; null before the first reading.
+  Set<String>? get knownCandidates => archive.meta('known_candidates')?.split('\n').where((s) => s.isNotEmpty).toSet();
+
+  /// Keeps the candidates of [followups] as the known ones; returns those that were not
+  /// known (none at the first reading: what is already there is not announced).
+  List<Map<String, dynamic>> _rememberCandidates(Map<String, dynamic> followups) {
+    final now = ((followups['followups'] as List?) ?? const [])
+        .cast<Map<String, dynamic>>()
+        .where((f) => f['candidate'] == true && f['id'] is String)
+        .toList();
+    final known = knownCandidates;
+    archive.setMeta('known_candidates', now.map((f) => f['id'] as String).join('\n'));
+    return known == null ? const [] : now.where((f) => !known.contains(f['id'])).toList();
+  }
+
+  /// Reads the list of follow-ups only, and returns those that became candidates since
+  /// the last reading (by this check or by a sync). Made to run without the screens,
+  /// when the application is closed: nothing else is copied, the state of the link is
+  /// left as it is. Logs in to the portal as [sync] does. Never throws: an empty list
+  /// when the server is not reached.
+  Future<List<Map<String, dynamic>>> checkNewCandidates() async {
+    if (serverUrl.isEmpty) return const [];
+    Future<Map<String, dynamic>> read() async {
+      final api = Api(serverUrl, token, client: clientFactory?.call(), virgoSearchToken: virgoSearchToken);
+      try {
+        return await api.getJson('/api/followups');
+      } finally {
+        api.close();
+      }
+    }
+
+    try {
+      Map<String, dynamic> list;
+      try {
+        list = await read();
+      } on ApiException catch (e) {
+        if (e.conn != Conn.portalClosed || !canAutoLogin) return const [];
+        final r = await _portalLogin(portalUrl, portalCertName, portalUser, portalPassword);
+        if (r.refused) archive.setMeta('portal_refused', '1');
+        if (!r.ok) return const [];
+        list = await read();
+      }
+      return _rememberCandidates(list);
+    } catch (_) {
+      return const [];
+    }
+  }
+
   void _setAlerts(String email, bool onNew, bool onUpdates) {
     archive.setMeta('alert_email', email.isEmpty ? null : email);
     archive.setMeta('alert_new', onNew ? '1' : '0');
@@ -164,6 +221,7 @@ class AppState extends ChangeNotifier {
       archive.setMeta('alert_email', null);
       archive.setMeta('alert_new', null);
       archive.setMeta('alert_updates', null);
+      archive.setMeta('known_candidates', null); // those of the new server are not news
     }
     archive.setMeta('server_url', serverUrl.trim());
     archive.setMeta('token', token.trim());
@@ -290,7 +348,9 @@ class AppState extends ChangeNotifier {
       // optical transients: the list, and the page of those that changed or are not stored yet
       _step('Reading the follow-ups');
       try {
-        archive.putDoc('followups', await api.getJson('/api/followups'));
+        final fl = await api.getJson('/api/followups');
+        archive.putDoc('followups', fl);
+        _rememberCandidates(fl); // shown here: no notification for them
       } on ApiException catch (e) {
         if (!e.notFound) rethrow; // an older server: no follow-ups
       }

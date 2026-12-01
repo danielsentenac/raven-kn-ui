@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import 'src/api.dart';
 import 'src/archive.dart';
+import 'src/notify.dart';
 import 'src/state.dart';
 import 'src/ui/candidates.dart';
 import 'src/ui/common.dart';
@@ -13,11 +13,11 @@ import 'src/ui/logbook.dart';
 import 'src/ui/sky.dart';
 import 'src/ui/system.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
-  final dir = await getApplicationSupportDirectory();
-  await Directory(dir.path).create(recursive: true);
-  final db = p.join(dir.path, 'logbook.sqlite');
+  if (await ranAsBackgroundCheck(args)) return; // started by the timer: no window
+  final db = await databasePath();
+  final dir = Directory(p.dirname(db));
   final state = AppState(Archive.open(db));
   if (Platform.isLinux) {
     // the database holds the tokens and the portal password: owner only
@@ -28,6 +28,7 @@ Future<void> main() async {
   }
   runApp(LogbookApp(state));
   state.sync(); // at opening; afterwards only on request
+  startNotifications(state);
 }
 
 class LogbookApp extends StatelessWidget {
@@ -62,6 +63,22 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int tab = 0;
+
+  void _showCandidates() => setState(() => tab = 1);
+
+  @override
+  void initState() {
+    super.initState();
+    if (notificationOpened.value > 0) tab = 1; // opened from a notification
+    notificationOpened.addListener(_showCandidates);
+  }
+
+  @override
+  void dispose() {
+    notificationOpened.removeListener(_showCandidates);
+    super.dispose();
+  }
+
   static const _titles = ['Logbook', 'Candidates', 'Sky', 'System'];
   static const _icons = [Icons.menu_book, Icons.auto_awesome, Icons.public, Icons.monitor_heart];
 

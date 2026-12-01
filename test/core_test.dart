@@ -11,6 +11,8 @@ import 'package:raven_kn_logbook/src/api.dart';
 import 'package:raven_kn_logbook/src/archive.dart';
 import 'package:raven_kn_logbook/src/followup.dart';
 import 'package:raven_kn_logbook/src/healpix.dart';
+import 'package:raven_kn_logbook/src/notify.dart' show candidateText;
+import 'package:raven_kn_logbook/src/portal.dart' show PortalResult;
 import 'package:raven_kn_logbook/src/state.dart';
 import 'package:raven_kn_logbook/src/ui/candidates.dart' show distanceText, filterOf, timeUnit;
 import 'package:raven_kn_logbook/src/ui/history.dart' show sinceFirst;
@@ -339,6 +341,71 @@ void main() {
       code = 200;
       r = await s.saveEmailAlerts(email: 'other@example.org', onNew: false, onUpdates: false);
       expect((r.ok, r.message, s.alertEmail), (true, 'Email alerts stopped.', ''));
+    });
+
+    test('the check made when the application is closed gives the follow-ups that became candidates', () async {
+      // the server's list, with only [candidates] marked as such
+      var candidates = <String>{};
+      var open = true;
+      final requests = <String>[];
+      final fixture = fixtureServer();
+      final logins = <String>[];
+      final s = AppState(Archive.memory(),
+          clientFactory: () => MockClient((req) async {
+                if (!open) return http.Response('<html>login</html>', 200);
+                final r = await fixture.get(req.url, headers: req.headers);
+                requests.add(req.url.path);
+                if (req.url.path != '/api/followups') return r;
+                final d = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+                for (final f in (d['followups'] as List).cast<Map<String, dynamic>>()) {
+                  f['candidate'] = candidates.contains(f['id']);
+                }
+                return http.Response.bytes(utf8.encode(jsonEncode(d)), 200, headers: r.headers);
+              }),
+          portalLogin: (url, cert, user, pw) async {
+            logins.add(user);
+            open = true;
+            return const PortalResult(true, 'logged in');
+          });
+      expect(await s.checkNewCandidates(), isEmpty); // no server set
+      s.saveSettings(serverUrl: 'http://server:8765', token: 'lvktok', portalUrl: 'https://portal.example/login');
+      candidates = {'optical:SSS17a'};
+      // first reading: what is already a candidate is not news
+      expect(await s.checkNewCandidates(), isEmpty);
+      expect(requests, ['/api/followups']); // nothing else is read
+      expect(s.archive.count(const LogQuery()), 0);
+      expect(await s.checkNewCandidates(), isEmpty);
+      candidates = {'optical:SSS17a', 'optical:FIX-KN-1'};
+      final found = await s.checkNewCandidates();
+      expect(found.map((f) => f['id']), ['optical:FIX-KN-1']);
+      final (title, body) = candidateText(found.single);
+      expect(title, 'New candidate: GW S261020fx');
+      expect(body, (found.single['reasons'] as List).join('; '));
+      expect(await s.checkNewCandidates(), isEmpty); // told once
+      // seen at a sync of the application: not notified afterwards
+      candidates = {'optical:SSS17a', 'optical:FIX-KN-1', 'grb:1519536'};
+      await s.sync();
+      expect(s.conn, Conn.ok, reason: s.connMessage);
+      expect(await s.checkNewCandidates(), isEmpty);
+      // no longer a candidate, then one again: told again
+      candidates = {'optical:SSS17a'};
+      expect(await s.checkNewCandidates(), isEmpty);
+      candidates = {'optical:SSS17a', 'grb:1519536'};
+      expect((await s.checkNewCandidates()).map((f) => f['id']), ['grb:1519536']);
+      // server not reached: nothing, and nothing forgotten; with a stored login, the portal is opened
+      open = false;
+      candidates = {'optical:SSS17a', 'grb:1519536', 'gw:S261021fy'};
+      expect(await s.checkNewCandidates(), isEmpty);
+      expect(logins, isEmpty);
+      s.savePortalLogin(user: 'me', password: 'pw', auto: true);
+      expect((await s.checkNewCandidates()).map((f) => f['id']), ['gw:S261021fy']);
+      expect(logins, ['me']);
+      expect(s.conn, Conn.ok); // the state of the link is the one of the last sync
+      // another server: its candidates are not news
+      s.saveSettings(serverUrl: 'http://other:8765', token: 'lvktok', portalUrl: '');
+      expect(s.knownCandidates, isNull);
+      expect(await s.checkNewCandidates(), isEmpty);
+      expect(s.knownCandidates, candidates);
     });
 
     test('a targeted search is asked for with both tokens; a refusal gives its reason', () async {

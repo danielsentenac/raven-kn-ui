@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../api.dart';
 import '../archive.dart';
+import '../notify.dart';
 import '../state.dart';
 import 'common.dart';
 import 'logbook.dart';
@@ -127,7 +128,8 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   TextEditingController? _url, _token, _virgo, _portal, _user, _pass, _cert, _mail;
   bool? _auto, _mailNew, _mailUpdates;
-  bool _mailBusy = false, _mailOk = true;
+  bool _mailBusy = false, _mailOk = true, _notifyBusy = false;
+  String _notifyMessage = '';
   String _mailMessage = '';
   bool _csv = false;
   DateTimeRange? _range;
@@ -264,6 +266,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   state.sync();
                 },
                 child: const Text('Save and sync'))),
+        const Divider(height: 40),
+        Text('Notifications on this device', style: Theme.of(context).textTheme.titleSmall),
+        SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('New candidate'),
+            subtitle: Text('When a follow-up becomes a candidate; checked about every ${checkEvery.inMinutes} minutes, also when the application is closed'),
+            value: state.notifyNew,
+            onChanged: _notifyBusy || !notificationsSupported
+                ? null
+                : (v) async {
+                    setState(() => _notifyBusy = true);
+                    final why = await setNotifications(state, v);
+                    if (!mounted) return;
+                    setState(() {
+                      _notifyBusy = false;
+                      _notifyMessage = why ?? '';
+                    });
+                  }),
+        if (_notifyMessage.isNotEmpty)
+          Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(_notifyMessage, style: const TextStyle(color: Palette.serious))),
+        Text(
+            'This device asks the server itself: the server must be reachable from where the device is, so the portal session must be open, '
+            'or "Log in automatically" set above. '
+            '${Platform.isAndroid ? 'Android may space the checks further apart to save the battery.' : 'On Linux a systemd user timer makes the checks, while you are logged in.'}',
+            style: Theme.of(context).textTheme.bodySmall),
         const Divider(height: 40),
         Text('Email alerts', style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 8),

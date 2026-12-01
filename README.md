@@ -2,9 +2,10 @@
 
 A logbook of the [RAVEN-KN](https://github.com/danielsentenac/raven-kn) pipeline for Android and Linux
 (Flutter). It copies the pipeline's journal from `raven-kn serve` when it is opened or when Sync is
-pressed, keeps the copy for good, and shows it offline. It sends no notification itself; in Settings,
-"Email alerts" asks the server to mail an address for each new candidate, for each change of status of a
-candidate, or both (the server sends them, also when the application is closed).
+pressed, keeps the copy for good, and shows it offline. In Settings, "Notifications on this device" makes
+the device notify each new candidate, also when the application is closed (see below), and "Email alerts"
+asks the server to mail an address for each new candidate, for each change of status of a candidate, or
+both (the server sends them).
 
 | Screen | Shows |
 |---|---|
@@ -12,7 +13,7 @@ candidate, or both (the server sends them, also when the application is closed).
 | Candidates | the follow-ups the pipeline labels as candidates (or all follow-ups): their alerts named by detection type (optical, GW, GRB, neutrino), what started them, why they are candidates; for each alert, what the GCN Circulars report (number, optical detection or upper limits, redshift), and whether that redshift puts a GRB within the range of a GW search or too far; one page per follow-up with its steps, log, light curve (with, apart, the magnitudes reported in GCN Circulars, not verified), search and PE results, sky view, the circulars of each alert with their text, and four tabs with what those circulars report, read from their text and not verified: prompt emission (T90, fluence, peak flux, peak energy, spectral index), afterglow (decay index, X-ray and radio fluxes, magnitudes), spectroscopy (redshift, lines, host), each with the plots and pages its circulars link to (the plots are shown; the pages of telescopes and collaborations are left out), available data (the data files linked, such as FITS sky maps); the sky maps linked in circulars are shown under the sky view; for an optical transient, a Brokers tab with the object each alert broker (Lasair, Fink, ALeRCE, ANTARES) has at its position, its classification and the host it proposes |
 | Sky | candidates: first selector, the candidate; second selector, the alerts of that candidate only. Alerts without candidate: a type selector (GW, GRB, X-ray, optical, neutrino, radio), a date selector (UTC days) and the list of the alerts, newest first; each alert chosen is added to the map over those already there, and they are removed one by one or with "Clear map". The GW localisation (any stored version) is named on the map; all-sky or zoomed. Under the map, what the GCN Circulars report about each alert shown, which opens the list of its circulars |
 | System | link to the server, listeners, age of the run copy, outages and errors |
-| Settings | email alerts (address, new candidates, status updates), server address, LVK Targeted search token (the reading token), Virgo Targeted search token, portal address; export to JSON or CSV |
+| Settings | notification of new candidates on this device, email alerts (address, new candidates, status updates), server address, LVK Targeted search token (the reading token), Virgo Targeted search token, portal address; export to JSON or CSV |
 
 The GCN Circulars are linked to the alerts and labelled by the pipeline (keyword rules, see its
 `docs/listener.md`); with a server that does not read them, nothing about circulars is shown.
@@ -27,6 +28,30 @@ With the Virgo Targeted search token accepted, the "GW search" tab of an optical
 the O4 replay (a test of the chain), with the coherent or the network statistic. The application only asks:
 the launcher on the Virgo site checks which detectors have observing data and runs the search, or refuses
 with the reason for each detector. The requests and what became of them are listed under the button.
+
+## Notification of a new candidate
+
+With "New candidate" switched on under "Notifications on this device", the system runs a short check
+about every 15 minutes, with the application open, in the background or closed. The check reads the list
+of follow-ups only (`AppState.checkNewCandidates`) and shows one notification for each follow-up that
+became a candidate since the last reading, by the check or by a sync; the candidates already there when
+the switch is set are not announced. Opening a notification opens the Candidates screen.
+
+Nothing is pushed by the server: the device asks. So:
+
+- the server must be reachable from where the device is. With the portal session closed the check logs in
+  again if "Log in automatically" is set (same rules as at a sync: a refusal stops it); otherwise it finds
+  nothing until the application is opened;
+- a candidate is known at the next check, not at once. On Android (WorkManager) 15 minutes is the shortest
+  period, the check waits for a network, and the system spaces the checks further apart when it saves the
+  battery (Doze, an application not used for days, "restricted" battery use). Android 13 and later ask
+  the permission to show notifications when the switch is set;
+- on Linux a systemd user timer (`workmanager-*.timer` in `~/.config/systemd/user/`) starts the
+  application without window for the check. It runs while the user is logged in, needs the graphical
+  session, and names the place of the executable: set the switch again after moving the application.
+  `systemctl --user list-timers` shows it, `journalctl --user` what the checks did.
+
+The email alerts do not depend on any of this: for a prompt or certain warning, use both.
 
 ## Access through the Virgo portal
 
@@ -73,11 +98,17 @@ keeps them when an APK is installed over it, and removes them when the applicati
 update installs over it only if it is signed with the same key and its build number is not lower. So build
 the APK with `tool/build_apk.sh`: it numbers the build with the date and hour, and refuses the APK when it
 is not signed with the key of the installed applications (`tool/apk_signer.sha256`). The key is named in
-`android/key.properties` (not in git: `storeFile`, `storePassword`, `keyAlias`, `keyPassword`); it is the
-debug key of the machine that built the first APK, copied to `~/.config/raven_kn_android_signing.jks`.
-Keep that file: an APK signed with another key cannot update the installed applications. On the phone,
+`android/key.properties` (not in git: `storeFile`, `storePassword`, `keyAlias`, `keyPassword`); it is a
+copy of the debug key of the build machine (`~/.android/debug.keystore`, alias `androiddebugkey`, valid
+until 2056), at `~/.config/raven_kn_android_signing.jks`. Keep that file, and a copy of it elsewhere: an
+APK signed with another key cannot update the installed applications. This happened once: the first key
+was lost, and the APKs from 2026-12-01 on are signed with a new one, so an application installed before
+that date has to be uninstalled once (its settings are entered again) before the new APK installs. On the phone,
 install the update over the application; do not uninstall it first. Plain-HTTP servers are allowed
 (`usesCleartextTraffic`), since the service is reached inside the Virgo network.
+
+The notifications need core library desugaring in `android/app/build.gradle.kts`, and their status-bar
+icon (`res/drawable/ic_stat_candidate.xml`) is kept from the release shrinker by `res/raw/keep.xml`.
 
 `sqlite3` is kept at version 2 and two `path_provider` implementations are pinned in `pubspec.yaml`:
 the newer versions use native build hooks, which need a clang toolchain to build the Linux application.
@@ -102,6 +133,7 @@ The same server can be used to try the application: address `http://127.0.0.1:87
 |---|---|
 | `lib/src/api.dart` | client of the service; what a failed request means |
 | `lib/src/archive.dart` | local SQLite copy: entries, documents, sky maps |
-| `lib/src/state.dart` | settings and sync |
+| `lib/src/state.dart` | settings and sync; the check for new candidates |
+| `lib/src/notify.dart` | the periodic check when the application is closed, and its notifications |
 | `lib/src/healpix.dart` | HEALPix pixel of a position (checked against healpy), sky projections |
 | `lib/src/ui/` | screens; `plots.dart` is the one plot widget, `sky.dart` the sky view, `circulars.dart` the GCN Circulars of an alert, `reported.dart` what they report by category |
