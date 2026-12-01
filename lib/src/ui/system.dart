@@ -173,6 +173,80 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _exportSettings(AppState state) async {
+    final messenger = ScaffoldMessenger.of(context);
+    const name = 'raven-kn-settings.json';
+    try {
+      if (Platform.isAndroid || Platform.isIOS) {
+        final f = File(p.join((await getTemporaryDirectory()).path, name));
+        await f.writeAsString(state.exportSettings());
+        await SharePlus.instance.share(ShareParams(files: [XFile(f.path)], subject: name));
+      } else {
+        final loc = await getSaveLocation(suggestedName: name);
+        if (loc == null) return;
+        final f = File(loc.path);
+        await f.writeAsString(state.exportSettings());
+        if (Platform.isLinux) await Process.run('chmod', ['600', f.path]);
+        messenger.showSnackBar(SnackBar(content: Text('Settings written to ${loc.path}')));
+      }
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Export failed: $e')));
+    }
+  }
+
+  Future<void> _importSettings(AppState state) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final String text;
+    try {
+      // Android gives no reliable type to a file received from elsewhere: any file can be chosen
+      final f = await openFile(
+          acceptedTypeGroups: [if (!Platform.isAndroid) const XTypeGroup(label: 'Settings', extensions: ['json'])]);
+      if (f == null) return;
+      if (await f.length() > 100000) throw const FormatException('too large for a settings file');
+      text = await f.readAsString();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('The file could not be read: $e')));
+      return;
+    }
+    final (d, why) = AppState.readSettings(text);
+    if (d == null) {
+      messenger.showSnackBar(SnackBar(content: Text(why)));
+      return;
+    }
+    if (!mounted) return;
+    final replaces = state.wouldReplaceData(d['server_url'] as String);
+    final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+              title: const Text('Import these settings?'),
+              content: Text('Server: ${d['server_url']}\n'
+                  'Portal login: ${(d['portal_user'] as String?)?.isNotEmpty == true ? d['portal_user'] : 'none'}\n\n'
+                  'They replace the settings of this device.'
+                  '${replaces ? '\n\nThe local copy holds the logbook of\n${state.serverUrl}\nIt will be removed and replaced by the logbook of the new server.' : ''}'),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Import')),
+              ],
+            ));
+    if (ok != true || !mounted) return;
+    state.importSettings(d);
+    setState(() {
+      _url!.text = state.serverUrl;
+      _token!.text = state.token;
+      _virgo!.text = state.virgoSearchToken;
+      _portal!.text = state.portalUrl;
+      _user!.text = state.portalUser;
+      _pass!.text = state.portalPassword;
+      _cert!.text = state.portalCertName;
+      _auto = state.portalAuto;
+      _mail!.text = state.alertEmail;
+      _mailNew = state.alertEmail.isEmpty ? true : state.alertNew;
+      _mailUpdates = state.alertEmail.isEmpty ? true : state.alertUpdates;
+    });
+    messenger.showSnackBar(const SnackBar(content: Text('Settings imported. Syncing.')));
+    state.sync();
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
@@ -266,6 +340,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   state.sync();
                 },
                 child: const Text('Save and sync'))),
+        const Divider(height: 40),
+        Text('Settings file', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        Wrap(spacing: 10, runSpacing: 8, children: [
+          FilledButton.tonalIcon(onPressed: () => _importSettings(state), icon: const Icon(Icons.upload_file, size: 18), label: const Text('Import settings')),
+          OutlinedButton.icon(onPressed: () => _exportSettings(state), icon: const Icon(Icons.save_alt, size: 18), label: const Text('Export settings')),
+        ]),
+        const SizedBox(height: 6),
+        Text('To set up another device, or this one again after an uninstall: the server, the tokens, the portal login and the email alerts, as saved here. '
+            'The file holds the tokens and the portal password, not encrypted: keep it out of shared places.',
+            style: Theme.of(context).textTheme.bodySmall),
         const Divider(height: 40),
         Text('Notifications on this device', style: Theme.of(context).textTheme.titleSmall),
         SwitchListTile(

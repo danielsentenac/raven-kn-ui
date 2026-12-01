@@ -408,6 +408,35 @@ void main() {
       expect(s.knownCandidates, candidates);
     });
 
+    test('the settings go to another device as a file', () async {
+      final a = make();
+      a.saveSettings(serverUrl: 'http://server:8765', token: 'lvktok', portalUrl: 'https://portal.example/login', virgoSearchToken: 'vts');
+      a.savePortalLogin(user: 'me', password: 'p"w\\é', auto: false, certName: 'cert.example');
+      a.archive.setMeta('alert_email', 'me@example.org');
+      a.archive.setMeta('alert_new', '1');
+      final file = a.exportSettings();
+      final (d, why) = AppState.readSettings(file);
+      expect(d, isNotNull, reason: why);
+      final b = AppState(Archive.memory(), clientFactory: () => fixtureServer());
+      b.saveSettings(serverUrl: 'http://old:1', token: 'x', portalUrl: '');
+      b.archive.addEvents([{'id': 'e1', 'kind': 'note'}], 1);
+      expect(b.wouldReplaceData(d!['server_url'] as String), isTrue);
+      b.importSettings(d);
+      expect(b.exportSettings(), file);
+      expect((b.serverUrl, b.token, b.virgoSearchToken, b.portalUser, b.portalPassword, b.portalAuto, b.portalCertName),
+          ('http://server:8765', 'lvktok', 'vts', 'me', 'p"w\\é', false, 'cert.example'));
+      expect((b.alertEmail, b.alertNew, b.alertUpdates), ('me@example.org', true, false));
+      expect(b.archive.count(const LogQuery()), 0); // the copy of the other server is gone
+      await b.sync();
+      expect(b.conn, Conn.ok, reason: b.connMessage);
+      // not a settings file
+      expect(AppState.readSettings('hello').$1, isNull);
+      expect(AppState.readSettings('[1]').$1, isNull);
+      expect(AppState.readSettings('{"events": []}').$2, contains('not a settings file'));
+      expect(AppState.readSettings('{"raven_kn_logbook_settings": 2, "server_url": "http://s"}').$2, contains('newer version'));
+      expect(AppState.readSettings('{"raven_kn_logbook_settings": 1, "server_url": " "}').$2, contains('no server'));
+    });
+
     test('a targeted search is asked for with both tokens; a refusal gives its reason', () async {
       final posts = <(String, String, String?)>[];
       var answer = http.Response('{"launch":{"id":"X","status":"requested"}}', 200, headers: {'x-raven-kn': '1'});

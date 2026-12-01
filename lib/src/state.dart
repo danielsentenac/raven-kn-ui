@@ -232,6 +232,50 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The settings as a file to carry to another device, or to keep before an
+  /// uninstall: server, tokens, portal login with its password (not encrypted), email
+  /// alerts as saved here. The notifications of the device are not in it.
+  String exportSettings() => const JsonEncoder.withIndent('  ').convert({
+        'raven_kn_logbook_settings': 1,
+        'server_url': serverUrl,
+        'token': token,
+        'virgo_search_token': virgoSearchToken,
+        'portal_url': portalUrl,
+        'portal_cert_name': portalCertName,
+        'portal_user': portalUser,
+        'portal_password': portalPassword,
+        'portal_auto': portalAuto,
+        'alert_email': alertEmail,
+        'alert_new': alertNew,
+        'alert_updates': alertUpdates,
+      });
+
+  /// The settings of [text] if it is a file of [exportSettings], else null and why.
+  static (Map<String, dynamic>?, String) readSettings(String text) {
+    final Object? d;
+    try {
+      d = jsonDecode(text);
+    } catch (_) {
+      return (null, 'This is not a settings file of the application (not JSON).');
+    }
+    if (d is! Map<String, dynamic> || d['raven_kn_logbook_settings'] == null) {
+      return (null, 'This is not a settings file of the application.');
+    }
+    if (d['raven_kn_logbook_settings'] != 1) return (null, 'This settings file was written by a newer version of the application.');
+    if (d['server_url'] is! String || (d['server_url'] as String).trim().isEmpty) return (null, 'This settings file names no server.');
+    return (d, '');
+  }
+
+  /// Replaces the settings by those of a file read with [readSettings]. As in
+  /// [saveSettings], the local copy of another server is removed.
+  void importSettings(Map<String, dynamic> d) {
+    String str(String k) => d[k] is String ? d[k] as String : '';
+    saveSettings(serverUrl: str('server_url'), token: str('token'), portalUrl: str('portal_url'), virgoSearchToken: str('virgo_search_token'));
+    savePortalLogin(user: str('portal_user'), password: str('portal_password'), auto: d['portal_auto'] != false, certName: str('portal_cert_name'));
+    // what the server was asked from the device that wrote the file
+    _setAlerts(str('alert_email').trim().toLowerCase(), d['alert_new'] == true, d['alert_updates'] == true);
+  }
+
   Map<String, dynamic>? get health => archive.doc('health');
   bool get lvk => health?['lvk'] == true;
 
