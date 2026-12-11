@@ -96,16 +96,33 @@ flutter test                       # unit tests, and screenshots of every screen
 login, email alerts) and the copy of the logbook are in the private storage of the application; Android
 keeps them when an APK is installed over it, and removes them when the application is uninstalled. An
 update installs over it only if it is signed with the same key and its build number is not lower. So build
-the APK with `tool/build_apk.sh`: it numbers the build with the date and hour, and refuses the APK when it
-is not signed with the key of the installed applications (`tool/apk_signer.sha256`). The key is named in
-`android/key.properties` (not in git: `storeFile`, `storePassword`, `keyAlias`, `keyPassword`); it is a
-copy of the debug key of the build machine (`~/.android/debug.keystore`, alias `androiddebugkey`, valid
-until 2056), at `~/.config/raven_kn_android_signing.jks`. Keep that file, and a copy of it elsewhere: an
-APK signed with another key cannot update the installed applications. This happened once: the first key
-was lost, and the APKs from 2026-12-01 on are signed with a new one, so an application installed before
-that date has to be uninstalled once (its settings are entered again) before the new APK installs. On the phone,
+the APK with `tool/build_apk.sh`, which numbers the build with the date and hour, and put it on the server
+with `tool/deploy_apk.sh`, which keeps the APK it replaces in `~/.local/share/raven_kn_apk`. On the phone,
 install the update over the application; do not uninstall it first. Plain-HTTP servers are allowed
 (`usesCleartextTraffic`), since the service is reached inside the Virgo network.
+
+### Signing key
+
+The installed applications are signed with the key whose certificate is in `tool/apk_signer.sha256`
+(`c14bc304…`). It is the Android debug key of the build machine, created in 2016 and valid until 2046, kept
+in two files there: `~/.config/raven_kn_android_signing.jks`, which `android/key.properties` names (not in
+git: `storeFile`, `storePassword`, `keyAlias`, `keyPassword`), and `~/.android/debug.keystore`, from which
+it was copied. Keep a third copy outside that machine.
+
+**`tool/apk_signer.sha256` is never changed to make a build pass.** A release build whose key has another
+certificate, or without `android/key.properties`, fails in Gradle before anything is compiled, and there
+is no fallback to a debug key; `tool/build_apk.sh` and `tool/deploy_apk.sh` check the APK again. A refusal
+means that the build reads the wrong keystore (another machine, a sandbox that does not see the home
+directory, a `key.properties` that was edited): the remedy is to give it the right keystore. The file
+changes only if the key is really gone, that is, absent from both places above and from the copy elsewhere,
+and every installed application then has to be uninstalled once.
+
+This went wrong once. The APK of 2026-12-01 was built where that keystore was not read, with a debug key
+made on the spot (`408fed60…`), and the mismatch was taken for the loss of the first key: the file was
+changed to the new certificate, and the new key was not kept. The file was set back on 2026-12-11. So an
+application installed from the APK served between 2026-12-01 and 2026-12-11 has to be uninstalled once
+(export its settings first, in Settings, and import them after) before a later APK installs; an
+application installed before 2026-12-01 and never reinstalled updates directly.
 
 The notifications need core library desugaring in `android/app/build.gradle.kts`, and their status-bar
 icon (`res/drawable/ic_stat_candidate.xml`) is kept from the release shrinker by `res/raw/keep.xml`.
