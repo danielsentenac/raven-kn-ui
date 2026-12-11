@@ -299,7 +299,7 @@ class _LinkRow extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text((l['text'] as String? ?? '').isEmpty ? (l['kind'] == 'data' ? 'Data' : 'Page') : l['text'] as String,
                 style: const TextStyle(fontWeight: FontWeight.w600)),
-            SelectableText(url, style: small),
+            Text(url, style: small),
             Text('${l['kind'] == 'data' ? 'data' : 'page'}${l['about'] != null ? ', ${l['about']}' : ''}  ·  ${_source(l)}',
                 style: small?.copyWith(color: pal.ink2)),
           ])),
@@ -346,7 +346,7 @@ class _ImageLink extends StatelessWidget {
                           appBar: AppBar(title: Text(caption)),
                           body: InteractiveViewer(maxScale: 8, child: Center(child: image()))))),
               child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: 360), child: image())),
-          SelectableText(url, style: small?.copyWith(color: pal.ink2)),
+          Text(url, style: small?.copyWith(color: pal.ink2)),
         ]));
   }
 }
@@ -453,7 +453,7 @@ class _BrokerCard extends StatelessWidget {
               if ((b['note'] as String? ?? '').isNotEmpty) Text(b['note'] as String, style: small?.copyWith(color: pal.ink2)),
               if (url != null)
                 Row(children: [
-                  Expanded(child: SelectableText(url, style: small)),
+                  Expanded(child: Text(url, style: small)),
                   IconButton(tooltip: 'Copy the address', icon: const Icon(Icons.copy, size: 18), onPressed: () => _copy(context, url)),
                 ]),
             ])));

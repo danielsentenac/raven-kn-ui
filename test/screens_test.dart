@@ -368,6 +368,38 @@ void main() {
     }
   });
 
+  testWidgets('the text of a screen is selected with the mouse and copied', (t) async {
+    t.view.physicalSize = const Size(900, 700);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    String? copied;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String?;
+      return null;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final st = AppState(Archive.memory());
+    st.archive.putDoc('circular/999',
+        {'id': 999, 'subject': 'GRB 261017A: test', 'time': '2026-10-17T00:00:00Z', 'body': 'First line\nSecond line'});
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(AppScope(state: st, child: const MaterialApp(home: CircularScreen(999))));
+    await t.pumpAndSettle();
+    // from the subject to the end of the text: one selection across the paragraphs
+    final from = t.getTopLeft(find.text('GRB 261017A: test')) + const Offset(1, 5);
+    final to = t.getBottomRight(find.textContaining('Second line')) - const Offset(1, 3);
+    final g = await t.startGesture(from, kind: ui.PointerDeviceKind.mouse);
+    await t.pump();
+    await g.moveTo(to);
+    await t.pump();
+    await g.up();
+    await t.pumpAndSettle();
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyC);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await t.pumpAndSettle();
+    expect(copied, allOf(contains('GRB 261017A: test'), contains('First line'), contains('Second line')));
+  });
+
   testWidgets('a transient ready for a search is announced until it is opened', (t) async {
     final s3 = AppState(Archive.memory(), clientFactory: () => fixtureServer());
     s3.saveSettings(serverUrl: 'http://server:8765', token: 'lvktok', portalUrl: 'https://portal.example/login');

@@ -95,6 +95,7 @@ class _ShellState extends State<Shell> {
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 760;
       final content = Column(children: [const ConnectionBanner(), const ReadyBanner(), Expanded(child: body)]);
+      // text of every tab can be selected and copied (drag with the mouse, long press on Android)
       return Scaffold(
         appBar: AppBar(
           title: Text(_titles[tab]),
@@ -128,9 +129,9 @@ class _ShellState extends State<Shell> {
                             icon: Badge(isLabelVisible: i == 3 && problems, child: Icon(_icons[i])), label: Text(_titles[i])),
                     ]),
                 const VerticalDivider(width: 1),
-                Expanded(child: content),
+                Expanded(child: SelectionArea(child: content)),
               ])
-            : content,
+            : SelectionArea(child: content),
         bottomNavigationBar: wide
             ? null
             : NavigationBar(

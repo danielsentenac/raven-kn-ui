@@ -247,7 +247,8 @@ void showEntry(BuildContext context, LogEntry e) {
       expand: false,
       initialChildSize: 0.7,
       maxChildSize: 0.95,
-      builder: (ctx, scroll) => ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+      builder: (ctx, scroll) => SelectionArea(
+          child: ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
         Text(e.summary, style: Theme.of(ctx).textTheme.titleMedium),
         const SizedBox(height: 8),
         _kv(ctx, 'Time', '${fmtTime(e.time)} UTC'),
@@ -272,7 +273,7 @@ void showEntry(BuildContext context, LogEntry e) {
         Text('Values at that time', style: Theme.of(ctx).textTheme.titleSmall),
         const SizedBox(height: 6),
         if (e.data.isEmpty) const Text('None recorded') else JsonView(e.data),
-      ]),
+      ])),
     ),
   );
 }
@@ -281,7 +282,7 @@ Widget _kv(BuildContext c, String k, String v) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 2),
     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SizedBox(width: 130, child: Text(k, style: Theme.of(c).textTheme.bodySmall?.copyWith(color: Palette.of(c).ink2))),
-      Expanded(child: SelectableText(v)),
+      Expanded(child: Text(v)),
     ]));
 
 /// A JSON value as an indented key / value list.
@@ -315,7 +316,7 @@ class JsonView extends StatelessWidget {
                 padding: EdgeInsets.only(left: 12.0 * depth, top: 2),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   SizedBox(width: 150, child: Text('$k', style: small?.copyWith(color: Palette.of(context).ink2))),
-                  Expanded(child: SelectableText(v[k] is List ? _list(v[k] as List) : scalar(v[k]), style: small)),
+                  Expanded(child: Text(v[k] is List ? _list(v[k] as List) : scalar(v[k]), style: small)),
                 ])),
       ]);
     }
@@ -325,7 +326,7 @@ class JsonView extends StatelessWidget {
         if (v.length > 20) Text('... ${v.length - 20} more', style: small),
       ]);
     }
-    return SelectableText(scalar(v), style: small);
+    return Text(scalar(v), style: small);
   }
 
   static String _list(List l) {

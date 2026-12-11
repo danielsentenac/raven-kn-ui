@@ -92,7 +92,8 @@ class CircularsScreen extends StatelessWidget {
         appBar: AppBar(title: Text('Circulars: $label')),
         body: list.isEmpty
             ? const Center(child: Text('No circular linked to this alert.'))
-            : ListView.separated(
+            : SelectionArea(
+                child: ListView.separated(
                 itemCount: list.length,
                 separatorBuilder: (_, _) => const Divider(height: 1),
                 itemBuilder: (context, i) {
@@ -124,7 +125,7 @@ class CircularsScreen extends StatelessWidget {
                           context,
                           MaterialPageRoute<void>(
                               builder: (_) => AppScope(state: state, child: CircularScreen(c['id'] as int)))));
-                }));
+                })));
   }
 }
 
@@ -142,16 +143,17 @@ class CircularScreen extends StatelessWidget {
         appBar: AppBar(title: Text('GCN Circular $number')),
         body: c == null
             ? const Center(child: Text('The text of this circular is not synced yet.'))
-            : ListView(padding: const EdgeInsets.all(16), children: [
-                SelectableText(c['subject'] as String? ?? '', style: Theme.of(context).textTheme.titleMedium),
+            : SelectionArea(
+                child: ListView(padding: const EdgeInsets.all(16), children: [
+                Text(c['subject'] as String? ?? '', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 4),
                 Text(
                     '${fmtTime(DateTime.tryParse(c['time'] as String? ?? ''), seconds: false)} UTC'
                     '${(c['submitter'] as String? ?? '').isNotEmpty ? '  ·  ${c['submitter']}' : ''}',
                     style: small),
-                if (c['url'] != null) SelectableText(c['url'] as String, style: small),
+                if (c['url'] != null) Text(c['url'] as String, style: small),
                 const Divider(height: 24),
-                SelectableText(c['body'] as String? ?? ''),
-              ]));
+                Text(c['body'] as String? ?? ''),
+              ])));
   }
 }

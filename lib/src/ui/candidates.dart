@@ -189,12 +189,13 @@ class FollowUpScreen extends StatelessWidget {
             for (final c in reportedCategories) Tab(text: reportedTitle(c)),
           ]),
         ),
-        body: TabBarView(children: [
+        body: SelectionArea(
+            child: TabBarView(children: [
           ListView(padding: const EdgeInsets.only(bottom: 24), children: [FollowUpSummary(f)]),
           if (gw != null) LogList(query: LogQuery(superevent: gw['id'] as String)),
           SkyView(startId: f['id'] as String),
           for (final c in reportedCategories) ReportedTab(keys, c),
-        ]),
+        ])),
       ),
     );
   }
@@ -266,7 +267,8 @@ class CandidateScreen extends StatelessWidget {
             const Tab(text: 'Brokers'),
           ]),
         ),
-        body: TabBarView(children: [
+        body: SelectionArea(
+            child: TabBarView(children: [
           _FollowUp(doc, fetched, fu),
           LogList(query: LogQuery(optical: name)),
           _LightCurve(doc),
@@ -274,7 +276,7 @@ class CandidateScreen extends StatelessWidget {
           SkyView(focus: name),
           for (final c in reportedCategories) ReportedTab(keys, c),
           BrokersTab((doc['brokers'] as Map?)?.cast<String, dynamic>()),
-        ]),
+        ])),
       ),
     );
   }
@@ -724,7 +726,7 @@ class _RunCard extends StatelessWidget {
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Icon(Icons.cancel, color: Palette.critical, size: 18),
               const SizedBox(width: 6),
-              Expanded(child: SelectableText(st['error'] as String)),
+              Expanded(child: Text(st['error'] as String)),
             ])),
       if (st['note'] != null) _fact(context, 'Note', st['note'] as String),
     ];
