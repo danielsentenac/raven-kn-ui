@@ -400,6 +400,43 @@ void main() {
     expect(copied, allOf(contains('GRB 261017A: test'), contains('First line'), contains('Second line')));
   });
 
+  testWidgets('a GRB attached by position and time: its rule is drawn and told, the follow-up bears its name', (t) async {
+    final st = AppState(Archive.memory());
+    const why = 'GRB Fermi-GBM 818439723 attached to the optical transient ZTF26ackxdls by position and time only: '
+        '45 deg away, the rule being within 2 x its 26.9 deg radius (20 % of the sky) and a first detection less than 3 days after it';
+    final f = <String, dynamic>{
+      'id': 'optical:ZTF26ackxdls', 'name': 'ZTF26ackxdls', 'title': 'GRB Fermi-GBM 818439723', 'origin': 'grb',
+      'origin_name': 'Fermi-GBM 818439723', 'time': '2026-12-08T16:22:00Z', 'types': ['grb', 'optical'],
+      'optical': 'ZTF26ackxdls', 'reasons': [why], 'candidate': true, 'notes': <String>[], 'too_far': false,
+      'members': [
+        {'key': 'grb:818439723', 'type': 'grb', 'id': '818439723', 'name': 'Fermi-GBM 818439723', 'time': '2026-12-08T16:22:00Z', 'instrument': 'Fermi-GBM'},
+        {'key': 'optical:ZTF26ackxdls', 'type': 'optical', 'id': 'ZTF26ackxdls', 'name': 'ZTF26ackxdls', 'time': '2026-12-09T10:00:00Z', 'instrument': 'ZTF'},
+      ],
+    };
+    st.archive.putDoc('followups', {'followups': [f]});
+    st.archive.putDoc('sky', {
+      'optical': [
+        {'name': 'ZTF26ackxdls', 'ra': 141.4318, 'dec': 20.4553, 'time': '2026-12-09T10:00:00Z', 'grb_id': '818439723', 'superevents': <String>[]}
+      ],
+      'grb': [
+        {'id': '818439723', 'instrument': 'Fermi-GBM', 'trigger': '818439723', 'time': '2026-12-08T16:22:00Z',
+          'ra': 188.1, 'dec': 13.5333, 'err_deg': 26.87, 'xray': null, 'attach_scale': 2.0},
+        // nothing attached to this one: no rule drawn
+        {'id': '1', 'instrument': 'Fermi-GBM', 'trigger': '1', 'time': '2026-12-01T00:00:00Z', 'ra': 10.0, 'dec': -30.0, 'err_deg': 5.0, 'xray': null, 'attach_scale': 2.0},
+      ],
+      'nu': <Object>[], 'gw': <Object>[],
+    });
+    await shot(t, 'followup_grb_attach_rule', FollowUpScreen(f), const Size(1000, 900), st: st, act: () async {
+      expect(find.text('GRB Fermi-GBM 818439723'), findsOneWidget); // the title
+      expect(find.textContaining('by position and time only: 45 deg away'), findsWidgets);
+      await t.tap(find.text('Sky'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('thin circle: optical transients inside it were attached'), findsOneWidget);
+    });
+    expect(skyShare(53.74), '20 % of the sky');
+    expect(skyShare(0.05), '0.0079 deg2');
+  });
+
   testWidgets('a transient ready for a search is announced until it is opened', (t) async {
     final s3 = AppState(Archive.memory(), clientFactory: () => fixtureServer());
     s3.saveSettings(serverUrl: 'http://server:8765', token: 'lvktok', portalUrl: 'https://portal.example/login');

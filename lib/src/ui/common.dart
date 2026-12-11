@@ -1,6 +1,8 @@
 /// Shared pieces of the interface: colours, status marks, formats, access to the state.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../state.dart';
@@ -167,6 +169,12 @@ double _pow10(int n) {
     r *= 10;
   }
   return r;
+}
+
+/// Part of the sky within [deg] of a point: a percentage, or square degrees when below 1 %.
+String skyShare(double deg) {
+  final f = (1 - math.cos(math.min(deg, 180.0) * math.pi / 180)) / 2;
+  return f >= 0.01 ? '${fmtNum(100 * f, sig: 2)} % of the sky' : '${fmtNum(41252.96 * f, sig: 2)} deg2';
 }
 
 double? asDouble(Object? v) => v is num ? v.toDouble() : null;

@@ -73,7 +73,7 @@ Future<ui.Image> _toImage(Uint8List rgba, int w, int h) {
 }
 
 class SkyObject {
-  SkyObject(this.kind, this.label, this.ra, this.dec, this.errDeg, this.info, this.event);
+  SkyObject(this.kind, this.label, this.ra, this.dec, this.errDeg, this.info, this.event, {this.attachDeg});
   final String kind; // optical | grb | xray | nu | radio
 
   /// The alert it belongs to (see [FollowUps]).
@@ -81,6 +81,10 @@ class SkyObject {
   final String label;
   final double ra, dec;
   final double? errDeg;
+
+  /// Radius inside which the pipeline attached optical transients to this alert (a multiple of
+  /// [errDeg]); null when none is attached to it.
+  final double? attachDeg;
   final String info;
 }
 
@@ -130,26 +134,44 @@ class _SkyViewState extends State<SkyView> {
       out.add(SkyObject('optical', c['name'] as String, (c['ra'] as num).toDouble(), (c['dec'] as num).toDouble(),
           null, 'Optical transient ${c['name']}: RA ${fmtNum(c['ra'] as num, sig: 7)}, Dec ${fmtNum(c['dec'] as num, sig: 7)}', 'optical:${c['name']}'));
     }
+    // alerts an optical transient is attached to by position and time: their rule is drawn and told
+    final opt = ((sky['optical'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    final withGrb = {for (final c in opt) c['grb_id']}, withNu = {for (final c in opt) c['nu_id']};
+    (double?, String) rule(Map<String, dynamic> alert, num? err, bool used) {
+      final scale = asDouble(alert['attach_scale']);
+      if (!used || scale == null || err == null || err <= 0) return (null, '');
+      final lim = scale * err;
+      return (lim, '. Optical transients are attached to it by position and time only: within ${fmtNum(scale)} x this radius '
+          '(${fmtNum(lim)} deg, ${skyShare(lim)}; thin circle)');
+    }
+
     for (final g in ((sky['grb'] as List?) ?? const []).cast<Map<String, dynamic>>()) {
       final name = '${g['instrument']} ${g['trigger'] ?? ''}'.trim();
+      final x = (g['xray'] as Map?)?.cast<String, dynamic>();
+      // with an X-ray position the rule is applied to it
+      final (gLim, gText) = rule(g, g['err_deg'] as num?, x == null && withGrb.contains(g['id']));
+      final (xLim, xText) = rule(g, x?['err_deg'] as num?, x != null && withGrb.contains(g['id']));
       if (g['burst_missing'] != true) {
         out.add(SkyObject(highEnergyKind(g), name, (g['ra'] as num).toDouble(), (g['dec'] as num).toDouble(), asDouble(g['err_deg']),
             '$name${g['time'] != null ? ', ${fmtTime(DateTime.tryParse(g['time'] as String))} UTC' : ''}: '
-            'RA ${fmtNum(g['ra'] as num, sig: 6)}, Dec ${fmtNum(g['dec'] as num, sig: 6)}, radius ${fmtNum(g['err_deg'] as num?)} deg', 'grb:${g['id']}'));
+            'RA ${fmtNum(g['ra'] as num, sig: 6)}, Dec ${fmtNum(g['dec'] as num, sig: 6)}, radius ${fmtNum(g['err_deg'] as num?)} deg$gText', 'grb:${g['id']}',
+            attachDeg: gLim));
       }
-      final x = (g['xray'] as Map?)?.cast<String, dynamic>();
       if (x != null) {
         out.add(SkyObject('xray', '${x['instrument']}', (x['ra'] as num).toDouble(), (x['dec'] as num).toDouble(),
             asDouble(x['err_deg']),
             '${x['instrument']} position${g['burst_missing'] == true ? ' (its burst is not in the store)' : ' of $name'}: RA ${fmtNum(x['ra'] as num, sig: 8)}, Dec ${fmtNum(x['dec'] as num, sig: 8)}, '
-            'radius ${fmtNum(((x['err_deg'] as num?) ?? 0) * 3600)} arcsec', 'grb:${g['id']}'));
+            'radius ${fmtNum(((x['err_deg'] as num?) ?? 0) * 3600)} arcsec$xText', 'grb:${g['id']}',
+            attachDeg: xLim));
       }
     }
     for (final n in ((sky['nu'] as List?) ?? const []).cast<Map<String, dynamic>>()) {
       final name = (n['event'] ?? n['id']).toString();
+      final (nLim, nText) = rule(n, n['err_deg'] as num?, withNu.contains(n['id']));
       out.add(SkyObject('nu', name, (n['ra'] as num).toDouble(), (n['dec'] as num).toDouble(), asDouble(n['err_deg']),
           'Neutrino $name${n['time'] != null ? ', ${fmtTime(DateTime.tryParse(n['time'] as String))} UTC' : ''}: '
-          'RA ${fmtNum(n['ra'] as num, sig: 6)}, Dec ${fmtNum(n['dec'] as num, sig: 6)}, 90 % radius ${fmtNum(n['err_deg'] as num?)} deg', 'nu:${n['id']}'));
+          'RA ${fmtNum(n['ra'] as num, sig: 6)}, Dec ${fmtNum(n['dec'] as num, sig: 6)}, 90 % radius ${fmtNum(n['err_deg'] as num?)} deg$nText', 'nu:${n['id']}',
+          attachDeg: nLim));
     }
     for (final r in ((sky['radio'] as List?) ?? const []).cast<Map<String, dynamic>>()) {
       if (r['ra'] == null || r['dec'] == null) continue;
@@ -595,6 +617,10 @@ class _SkyViewState extends State<SkyView> {
         // only the kinds present in this follow-up
         for (final (kind, label) in const [('optical', 'optical transient'), ('grb', 'GRB'), ('xray', 'X-ray'), ('nu', 'neutrino (90 %)'), ('radio', 'radio')])
           if (visible.any((o) => o.kind == kind)) _Key(painter: (c, o) => _mark(c, o, kind, pal), label: label),
+        if (visible.any((o) => o.attachDeg != null))
+          _Key(
+              painter: (c, o) => c.drawCircle(o, 6, Paint()..color = pal.ink2..style = PaintingStyle.stroke..strokeWidth = 1),
+              label: 'thin circle: optical transients inside it were attached to the alert, by position and time only'),
       ]),
       const SizedBox(height: 8),
       if (picked != null) Text(picked!.info) else Text('Tap an object for its values.', style: Theme.of(context).textTheme.bodySmall),
@@ -762,6 +788,13 @@ class _SkyPainter extends CustomPainter {
       final col = _kindColor(o.kind, pal);
       poly(ring, Paint()..color = pal.surface..style = PaintingStyle.stroke..strokeWidth = 4);
       poly(ring, Paint()..color = col..style = PaintingStyle.stroke..strokeWidth = 2);
+      // the rule that attached optical transients to it: a thin circle, a multiple of the radius
+      final lim = o.attachDeg;
+      if (lim != null && lim > e && lim < 180) {
+        final outer = [for (var a = 0.0; a <= 360; a += 5) () { final q = offsetBy(o.ra, o.dec, lim, a); return at(q.$1, q.$2); }()];
+        poly(outer, Paint()..color = pal.surface..style = PaintingStyle.stroke..strokeWidth = 2.5);
+        poly(outer, Paint()..color = col..style = PaintingStyle.stroke..strokeWidth = 1);
+      }
     }
     canvas.restore();
     canvas.drawPath(outline, Paint()..color = pal.muted..style = PaintingStyle.stroke);
