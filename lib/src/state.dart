@@ -454,14 +454,18 @@ class AppState extends ChangeNotifier {
         final key = 'optical/$name';
         // also when the steps in the list differ from the stored page: the state can change
         // without a journal entry (a run copied from the cluster, a store rebuilt)
+        // and when its BHTOM tab differs (a look at BHTOM, an advice that changed with time)
         final stored = archive.doc(key);
+        final summary = summaries.firstWhere((c) => c['name'] == name);
         final same = stored != null &&
             stored['stale'] != true &&
-            jsonEncode(stored['steps']) == jsonEncode(summaries.firstWhere((c) => c['name'] == name)['steps']);
+            jsonEncode(stored['steps']) == jsonEncode(summary['steps']) &&
+            stored['bhtom_state'] == summary['bhtom_state'];
         if (!touched.contains(name) && same && !scopeChanged) continue;
         _step('Reading $name');
         try {
           final d = await api.getJson('/api/optical/${Uri.encodeComponent(name)}');
+          d['bhtom_state'] = summary['bhtom_state']; // the state of the list it was read for
           archive.putDoc(key, d);
           for (final run in ((d['runs'] as List?) ?? const []).cast<Map<String, dynamic>>()) {
             final rn = run['run'] as String;
