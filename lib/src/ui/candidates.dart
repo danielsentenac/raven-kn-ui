@@ -284,7 +284,11 @@ class CandidateScreen extends StatelessWidget {
       return Scaffold(appBar: AppBar(title: Text(name)), body: const Center(child: Text('Not synced yet.')));
     }
     final runs = ((doc['runs'] as List?) ?? const []).cast<Map<String, dynamic>>();
-    final fu = followUp ?? state.followups.where((f) => f['optical'] == name).firstOrNull;
+    // its follow-up: 'optical' names only the first optical transient of one, the others are among its members
+    final fu = followUp ??
+        state.followups
+            .where((f) => ((f['members'] as List?) ?? const []).any((m) => m['type'] == 'optical' && m['id'] == name))
+            .firstOrNull;
     // the circulars about the transient and about the alerts it is followed with (its burst)
     final keys = {'optical:$name', for (final m in ((fu?['members'] as List?) ?? const []).cast<Map>()) m['key'] as String};
     return DefaultTabController(
