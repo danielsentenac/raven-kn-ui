@@ -8,8 +8,11 @@ import 'package:flutter/material.dart';
 import 'common.dart';
 
 class BhtomTab extends StatefulWidget {
-  const BhtomTab(this.name, this.rec, {super.key});
+  const BhtomTab(this.name, this.rec, {this.advice, super.key});
   final String name;
+
+  /// Whether the server advises to send it, check by check (`bhtom_advice`); null: a server that gives none.
+  final Map<String, dynamic>? advice;
 
   /// The record of the server (`bhtom` of the transient), null: never sent.
   final Map<String, dynamic>? rec;
@@ -75,17 +78,24 @@ class _BhtomTabState extends State<BhtomTab> {
                           : 'Already followed by BHTOM as the target ${rec!['target']}',
                       style: const TextStyle(fontWeight: FontWeight.w600)),
                   Text(
-                      '${when('time')} UTC, ${rec['by'] == 'automatic' ? 'by the server (automatic)' : 'by a person'}'
-                      '  ·  importance ${fmtNum(rec['importance'] as num?)}, cadence ${fmtNum(rec['cadence'] as num?)}',
+                      rec['by'] == 'found'
+                          ? 'Found there on ${when('time')} UTC, at the position of the transient: somebody else asked for it. '
+                              'Nothing was sent from here, and nothing needs to be.'
+                          : '${when('time')} UTC, ${rec['by'] == 'automatic' ? 'by the server (automatic)' : 'by a person'}'
+                              '${rec['importance'] != null ? '  ·  importance ${fmtNum(rec['importance'] as num?)}, cadence ${fmtNum(rec['cadence'] as num?)}' : ''}',
                       style: small?.copyWith(color: pal.ink2)),
                   if (rec['url'] != null) Text('${rec['url']}', style: small?.copyWith(color: pal.ink2)),
                 ] else ...[
                   Text(
                       status == 'error'
                           ? 'A sending failed on ${when('time')} UTC: ${rec?['note'] ?? 'no reason given'}. It can be sent again.'
-                          : 'Not sent to BHTOM.',
+                          : rec?['looked'] != null
+                              ? 'Not sent to BHTOM, and BHTOM follows nothing at this position (asked ${when('looked')} UTC).'
+                              : 'Not sent to BHTOM. Whether BHTOM already follows it has not been asked yet '
+                                  '(the server asks for the candidates, every 6 hours).',
                       style: small),
                   const SizedBox(height: 8),
+                  if (widget.advice != null) _Advice(widget.advice!),
                   if (state.bhtomToken.isEmpty)
                     Text('Sending needs your own BHTOM token (Settings).', style: small)
                   else
@@ -128,5 +138,43 @@ class _BhtomTabState extends State<BhtomTab> {
             subtitle: Text('${fmtTime(DateTime.tryParse(p['time'] as String? ?? ''), seconds: false)} UTC  ·  ${p['facility']} (${p['filter']})'
                 '${p['accepted'] == true ? '  ·  accepted' : ''}')),
     ]);
+  }
+}
+
+/// The advice of the server on sending, above the button: the verdict, then each
+/// condition with what it rests on. Advice only: the button works whatever it says.
+class _Advice extends StatelessWidget {
+  const _Advice(this.advice);
+  final Map<String, dynamic> advice;
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = Palette.of(context);
+    final small = Theme.of(context).textTheme.bodySmall;
+    final send = advice['send'] == true;
+    final checks = ((advice['checks'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(send ? Icons.check_circle_outline : Icons.do_not_disturb_alt, size: 18, color: send ? StatusStyle.of('done', context).color : Palette.serious),
+            const SizedBox(width: 6),
+            Expanded(child: Text('${advice['summary'] ?? (send ? 'Worth sending.' : 'Not advised.')}', style: const TextStyle(fontWeight: FontWeight.w600))),
+          ]),
+          const SizedBox(height: 4),
+          for (final c in checks)
+            Padding(
+                padding: const EdgeInsets.only(left: 2, top: 2),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(c['ok'] == true ? Icons.check : Icons.close, size: 15, color: c['ok'] == true ? pal.ink2 : Palette.serious),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text('${c['label']}: ${c['detail']}', style: small)),
+                ])),
+          const SizedBox(height: 4),
+          Text(
+              'If sent: importance ${fmtNum(advice['importance'] as num?)} of 10, cadence ${fmtNum(advice['cadence'] as num?)}. '
+              'This is advice from the rules of the server; you decide.',
+              style: small?.copyWith(color: pal.ink2)),
+        ]));
   }
 }

@@ -263,9 +263,60 @@ void main() {
     await shot(t, 'bhtom_not_sent', const CandidateScreen('SSS17a'), const Size(1300, 900), act: () async {
       await t.tap(find.text('BHTOM'));
       await t.pumpAndSettle();
-      expect(find.text('Not sent to BHTOM.'), findsOneWidget);
+      expect(find.textContaining('Not sent to BHTOM. Whether BHTOM already follows it has not been asked yet'), findsOneWidget);
       expect(find.text('Sending needs your own BHTOM token (Settings).'), findsOneWidget);
       expect(find.text('Send to BHTOM'), findsNothing);
+    });
+    await shot(
+        t,
+        'bhtom_advice_no',
+        const Scaffold(
+            body: BhtomTab('AT2026abc', null, advice: {
+          'send': false, 'summary': 'Not advised: not recent, not linked to anything.', 'importance': 8.0, 'cadence': 1.0,
+          'checks': [
+            {'key': 'bright', 'label': 'Bright enough', 'ok': true, 'detail': '18.2 at its last detection (limit 20.5)'},
+            {'key': 'recent', 'label': 'Recent', 'ok': false, 'detail': 'last detected 9.5 days ago (limit 5)'},
+            {'key': 'class', 'label': 'Not classified as something else', 'ok': true, 'detail': 'no spectroscopic classification'},
+            {'key': 'reach', 'label': 'Within reach of a GW search', 'ok': true, 'detail': 'no distance says otherwise'},
+            {'key': 'reason', 'label': 'A reason to follow it', 'ok': false, 'detail': 'no GW alert likely to involve a neutron star, no close GRB or neutrino, no sign of a kilonova in its light curve'},
+          ]
+        })),
+        phone, act: () async {
+      expect(find.text('Not advised: not recent, not linked to anything.'), findsOneWidget);
+      expect(find.text('Recent: last detected 9.5 days ago (limit 5)'), findsOneWidget);
+      expect(find.textContaining('you decide'), findsOneWidget);
+    });
+    await shot(
+        t,
+        'bhtom_advice_yes',
+        const Scaffold(
+            body: BhtomTab('AT2026abc', null, advice: {
+          'send': true, 'summary': 'Worth sending: GW alert S250101a likely to involve a neutron star.', 'importance': 10.0, 'cadence': 0.25,
+          'checks': [
+            {'key': 'bright', 'label': 'Bright enough', 'ok': true, 'detail': '18.2 at its last detection (limit 20.5)'},
+            {'key': 'reason', 'label': 'A reason to follow it', 'ok': true, 'detail': 'GW alert S250101a likely to involve a neutron star'},
+          ]
+        })),
+        phone, act: () async {
+      expect(find.textContaining('Worth sending: GW alert S250101a'), findsOneWidget);
+      expect(find.textContaining('importance 10 of 10, cadence 0.25'), findsOneWidget);
+    });
+    await shot(
+        t,
+        'bhtom_found',
+        const Scaffold(
+            body: BhtomTab('AT2026abc', {
+          'optical': 'AT2026abc', 'status': 'adopted', 'target': 'Gaia26xyz', 'by': 'found', 'time': '2026-12-16T13:00:00.000Z',
+          'looked': '2026-12-16T13:00:00.000Z', 'url': 'https://bh-tom2.astrouw.edu.pl/targets/Gaia26xyz/', 'photometry': [],
+        })),
+        phone, act: () async {
+      expect(find.text('Already followed by BHTOM as the target Gaia26xyz'), findsOneWidget);
+      expect(find.textContaining('somebody else asked for it'), findsOneWidget);
+      expect(find.text('Send to BHTOM'), findsNothing);
+    });
+    await shot(t, 'bhtom_none', const Scaffold(body: BhtomTab('AT2026abc', {'optical': 'AT2026abc', 'status': 'none', 'looked': '2026-12-16T13:00:00.000Z'})), phone,
+        act: () async {
+      expect(find.textContaining('BHTOM follows nothing at this position (asked 2026-12-16 13:00 UTC)'), findsOneWidget);
     });
     await shot(
         t,

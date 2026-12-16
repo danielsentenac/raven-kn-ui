@@ -278,7 +278,7 @@ class CandidateScreen extends StatelessWidget {
           SkyView(focus: name),
           for (final c in reportedCategories) ReportedTab(keys, c),
           BrokersTab((doc['brokers'] as Map?)?.cast<String, dynamic>()),
-          BhtomTab(name, (doc['bhtom'] as Map?)?.cast<String, dynamic>()),
+          BhtomTab(name, (doc['bhtom'] as Map?)?.cast<String, dynamic>(), advice: (doc['bhtom_advice'] as Map?)?.cast<String, dynamic>()),
         ])),
       ),
     );
