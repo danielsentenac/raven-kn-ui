@@ -60,7 +60,10 @@ class _BhtomTabState extends State<BhtomTab> {
     final rec = widget.rec;
     final status = rec?['status'] as String?;
     final sent = status == 'created' || status == 'adopted';
-    final points = ((rec?['photometry'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    final all = ((rec?['photometry'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    // BHTOM also gives what the survey archives hold at the position, years back: not a follow-up
+    final points = all.where((p) => p['archival'] != true).toList();
+    final archival = all.length - points.length;
     final server = state.bhtomServer;
     String when(String k) => fmtTime(DateTime.tryParse(rec?[k] as String? ?? ''), seconds: false);
     return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
@@ -92,7 +95,7 @@ class _BhtomTabState extends State<BhtomTab> {
                           : rec?['looked'] != null
                               ? 'Not sent to BHTOM, and BHTOM follows nothing at this position (asked ${when('looked')} UTC).'
                               : 'Not sent to BHTOM. Whether BHTOM already follows it has not been asked yet '
-                                  '(the server asks for the candidates, every 6 hours).',
+                                  '(the server asks for every transient, every 6 hours).',
                       style: small),
                   const SizedBox(height: 8),
                   if (widget.advice != null) _Advice(widget.advice!),
@@ -120,12 +123,18 @@ class _BhtomTabState extends State<BhtomTab> {
         Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
             child: Text(
-                points.isEmpty
+                all.isEmpty
                     ? (rec?['photometry_time'] == null
                         ? 'The photometry of BHTOM has not been read yet.'
                         : 'BHTOM has no photometry of this target (read ${when('photometry_time')} UTC).')
-                    : '${points.length} point${points.length == 1 ? '' : 's'} from BHTOM, read ${when('photometry_time')} UTC. '
-                        'They are not in the photometry of the transient until accepted on the server.',
+                    : (points.isEmpty
+                            ? 'BHTOM has no observation of it since its first detection (read ${when('photometry_time')} UTC). '
+                            : '${points.length} point${points.length == 1 ? '' : 's'} from BHTOM since its first detection, read ${when('photometry_time')} UTC. '
+                                'They are not in the photometry of the transient until accepted on the server. ') +
+                        (archival > 0
+                            ? '$archival earlier point${archival == 1 ? '' : 's'} from the survey archives at this position (not a follow-up) '
+                                '${archival == 1 ? 'is' : 'are'} not shown.'
+                            : ''),
                 style: small?.copyWith(color: pal.ink2))),
       if (rec?['photometry_note'] != null)
         Padding(

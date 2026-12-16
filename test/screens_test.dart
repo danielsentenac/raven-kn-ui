@@ -327,15 +327,18 @@ void main() {
           'importance': 9.0, 'cadence': 1.0, 'url': 'https://bh-tom2.astrouw.edu.pl/targets/AT2026abc/',
           'photometry_time': '2026-12-16T19:00:00.000Z',
           'photometry': [
-            {'time': '2026-12-16T17:30:00.000Z', 'mjd': 61390.73, 'mag': 18.9, 'mag_err': 0.04, 'facility': 'ROAD', 'filter': 'GaiaSP/r', 'band': 'ps1::r', 'accepted': true},
-            {'time': '2026-12-16T18:30:00.000Z', 'mjd': 61390.77, 'mag': 19.8, 'mag_err': null, 'facility': 'LCO 1m', 'filter': 'g(ZTF)', 'band': 'ps1::g', 'accepted': false},
+            {'time': '2026-12-16T17:30:00.000Z', 'mjd': 61390.73, 'mag': 18.9, 'mag_err': 0.04, 'facility': 'ROAD', 'filter': 'GaiaSP(r)', 'band': 'ps1::r', 'accepted': true},
+            {'time': '2026-12-16T18:30:00.000Z', 'mjd': 61390.77, 'mag': 19.8, 'mag_err': null, 'facility': 'LCO 1m', 'filter': 'GaiaSP(g)', 'band': 'ps1::g', 'accepted': false},
+            {'time': '2003-09-14T03:17:00.000Z', 'mjd': 52896.14, 'mag': 17.1, 'mag_err': 0.03, 'facility': 'ATLAS', 'filter': 'ATLAS(o)', 'band': 'atlaso', 'accepted': false, 'archival': true},
           ]
         })),
         phone, act: () async {
       expect(find.text('Sent as the target AT2026abc'), findsOneWidget);
       expect(find.textContaining('by a person'), findsOneWidget);
-      expect(find.textContaining('2 points from BHTOM'), findsOneWidget);
-      expect(find.textContaining('ROAD (GaiaSP/r)  ·  accepted'), findsOneWidget);
+      expect(find.textContaining('2 points from BHTOM since its first detection'), findsOneWidget);
+      expect(find.textContaining('1 earlier point from the survey archives'), findsOneWidget);
+      expect(find.textContaining('ATLAS (ATLAS(o))'), findsNothing);
+      expect(find.textContaining('ROAD (GaiaSP(r))  ·  accepted'), findsOneWidget);
       expect(find.text('Send to BHTOM'), findsNothing); // sent once
     });
     await shot(
