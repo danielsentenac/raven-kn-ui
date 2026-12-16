@@ -275,7 +275,7 @@ void main() {
           'send': false, 'summary': 'Not advised: not recent, not linked to anything.', 'importance': 8.0, 'cadence': 1.0,
           'checks': [
             {'key': 'bright', 'label': 'Bright enough', 'ok': true, 'detail': '18.2 at its last detection (limit 20.5)'},
-            {'key': 'recent', 'label': 'Recent', 'ok': false, 'detail': 'last detected 9.5 days ago (limit 6)'},
+            {'key': 'recent', 'label': 'Recent', 'ok': false, 'detail': '9.5 days since its first detection (limit 6)'},
             {'key': 'class', 'label': 'Not classified as something else', 'ok': true, 'detail': 'no spectroscopic classification'},
             {'key': 'reach', 'label': 'Within reach of a GW search', 'ok': true, 'detail': 'no distance says otherwise'},
             {'key': 'reason', 'label': 'A reason to follow it', 'ok': false, 'detail': 'no GW alert likely to involve a neutron star, no close GRB or neutrino, no sign of a kilonova in its light curve'},
@@ -283,7 +283,7 @@ void main() {
         })),
         phone, act: () async {
       expect(find.text('Not advised: not recent, not linked to anything.'), findsOneWidget);
-      expect(find.text('Recent: last detected 9.5 days ago (limit 6)'), findsOneWidget);
+      expect(find.text('Recent: 9.5 days since its first detection (limit 6)'), findsOneWidget);
       expect(find.textContaining('you decide'), findsOneWidget);
     });
     await shot(
