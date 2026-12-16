@@ -1,0 +1,132 @@
+// The BHTOM telescope network: whether the optical transient was sent there for
+// follow-up, the button to send it (with the user's own BHTOM token), and the
+// photometry BHTOM gave back. That photometry is reported, not applied: it
+// enters the transient only when accepted on the server.
+
+import 'package:flutter/material.dart';
+
+import 'common.dart';
+
+class BhtomTab extends StatefulWidget {
+  const BhtomTab(this.name, this.rec, {super.key});
+  final String name;
+
+  /// The record of the server (`bhtom` of the transient), null: never sent.
+  final Map<String, dynamic>? rec;
+
+  @override
+  State<BhtomTab> createState() => _BhtomTabState();
+}
+
+class _BhtomTabState extends State<BhtomTab> {
+  bool sending = false;
+  String? message;
+
+  Future<void> _send(BuildContext context) async {
+    final state = AppScope.of(context);
+    final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+              title: const Text('Send to BHTOM'),
+              content: Text('${widget.name} becomes a target of the BHTOM network, under your BHTOM account: its name, position, '
+                  'date of first detection and the reasons that make it a candidate. This is public to the BHTOM community '
+                  'and is not undone from here.'),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Send')),
+              ],
+            ));
+    if (ok != true || !mounted) return;
+    setState(() {
+      sending = true;
+      message = null;
+    });
+    final err = await state.sendToBhtom(widget.name);
+    if (!mounted) return;
+    setState(() {
+      sending = false;
+      message = err == null ? 'Sent.' : 'Not sent: $err';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final pal = Palette.of(context);
+    final small = Theme.of(context).textTheme.bodySmall;
+    final rec = widget.rec;
+    final status = rec?['status'] as String?;
+    final sent = status == 'created' || status == 'adopted';
+    final points = ((rec?['photometry'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    final server = state.bhtomServer;
+    String when(String k) => fmtTime(DateTime.tryParse(rec?[k] as String? ?? ''), seconds: false);
+    return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+      Card(
+          margin: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+          child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Follow-up by the BHTOM network', style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: 6),
+                if (sent) ...[
+                  Text(
+                      status == 'created'
+                          ? 'Sent as the target ${rec!['target']}'
+                          : 'Already followed by BHTOM as the target ${rec!['target']}',
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text(
+                      '${when('time')} UTC, ${rec['by'] == 'automatic' ? 'by the server (automatic)' : 'by a person'}'
+                      '  ·  importance ${fmtNum(rec['importance'] as num?)}, cadence ${fmtNum(rec['cadence'] as num?)}',
+                      style: small?.copyWith(color: pal.ink2)),
+                  if (rec['url'] != null) Text('${rec['url']}', style: small?.copyWith(color: pal.ink2)),
+                ] else ...[
+                  Text(
+                      status == 'error'
+                          ? 'A sending failed on ${when('time')} UTC: ${rec?['note'] ?? 'no reason given'}. It can be sent again.'
+                          : 'Not sent to BHTOM.',
+                      style: small),
+                  const SizedBox(height: 8),
+                  if (state.bhtomToken.isEmpty)
+                    Text('Sending needs your own BHTOM token (Settings).', style: small)
+                  else
+                    FilledButton.icon(
+                        icon: const Icon(Icons.send, size: 18),
+                        label: Text(sending ? 'Sending...' : 'Send to BHTOM'),
+                        onPressed: sending ? null : () => _send(context)),
+                ],
+                if (message != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(message!, style: const TextStyle(fontWeight: FontWeight.w600))),
+                const SizedBox(height: 8),
+                Text(
+                    server == null
+                        ? 'This server does not know BHTOM (older version).'
+                        : server['configured'] != true
+                            ? 'The server has no BHTOM token of its own: it does not read back what BHTOM observes.'
+                            : server['automatic'] == true
+                                ? 'The server sends by itself every follow-up that becomes a candidate, and reads back what BHTOM observes.'
+                                : 'The server reads back what BHTOM observes; it sends nothing by itself.',
+                    style: small?.copyWith(color: pal.ink2)),
+              ]))),
+      if (sent)
+        Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+            child: Text(
+                points.isEmpty
+                    ? (rec?['photometry_time'] == null
+                        ? 'The photometry of BHTOM has not been read yet.'
+                        : 'BHTOM has no photometry of this target (read ${when('photometry_time')} UTC).')
+                    : '${points.length} point${points.length == 1 ? '' : 's'} from BHTOM, read ${when('photometry_time')} UTC. '
+                        'They are not in the photometry of the transient until accepted on the server.',
+                style: small?.copyWith(color: pal.ink2))),
+      if (rec?['photometry_note'] != null)
+        Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Text('Last reading failed: ${rec!['photometry_note']}', style: small?.copyWith(color: Palette.serious))),
+      for (final p in points.reversed)
+        ListTile(
+            dense: true,
+            title: Text('${p['band']}  ${fmtNum(p['mag'] as num?, sig: 4)}${p['mag_err'] != null ? ' ± ${fmtNum(p['mag_err'] as num?, sig: 2)}' : ''}'),
+            subtitle: Text('${fmtTime(DateTime.tryParse(p['time'] as String? ?? ''), seconds: false)} UTC  ·  ${p['facility']} (${p['filter']})'
+                '${p['accepted'] == true ? '  ·  accepted' : ''}')),
+    ]);
+  }
+}

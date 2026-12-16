@@ -126,7 +126,7 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  TextEditingController? _url, _token, _virgo, _portal, _user, _pass, _cert, _mail;
+  TextEditingController? _url, _token, _virgo, _bhtom, _portal, _user, _pass, _cert, _mail;
   bool? _auto, _mailNew, _mailUpdates;
   bool _mailBusy = false, _mailOk = true, _notifyBusy = false;
   String _notifyMessage = '';
@@ -140,6 +140,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _url?.dispose();
     _token?.dispose();
     _virgo?.dispose();
+    _bhtom?.dispose();
     _portal?.dispose();
     _user?.dispose();
     _pass?.dispose();
@@ -234,6 +235,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _url!.text = state.serverUrl;
       _token!.text = state.token;
       _virgo!.text = state.virgoSearchToken;
+      _bhtom!.text = state.bhtomToken;
       _portal!.text = state.portalUrl;
       _user!.text = state.portalUser;
       _pass!.text = state.portalPassword;
@@ -253,6 +255,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _url ??= TextEditingController(text: state.serverUrl);
     _token ??= TextEditingController(text: state.token);
     _virgo ??= TextEditingController(text: state.virgoSearchToken);
+    _bhtom ??= TextEditingController(text: state.bhtomToken);
     _portal ??= TextEditingController(text: state.portalUrl);
     _user ??= TextEditingController(text: state.portalUser);
     _pass ??= TextEditingController(text: state.portalPassword);
@@ -286,6 +289,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   'not configured' => 'The server has no such token: no search can be started from here.',
                   _ => state.virgoSearchToken.isEmpty ? 'Not set.' : 'Not checked yet: the server did not say.',
                 }}',
+                style: Theme.of(context).textTheme.bodySmall)),
+        const SizedBox(height: 12),
+        TextField(controller: _bhtom, decoration: const InputDecoration(labelText: 'BHTOM token', border: OutlineInputBorder()), obscureText: true, autocorrect: false, enableSuggestions: false),
+        Padding(
+            padding: const EdgeInsets.only(top: 4, left: 4),
+            child: Text(
+                'Your own token of the BHTOM telescope network (bhtom.space), to send an optical transient there for follow-up, '
+                'under your account. ${state.bhtomToken.isEmpty ? 'Not set: nothing can be sent from here.' : 'Set; BHTOM checks it when you send.'}',
                 style: Theme.of(context).textTheme.bodySmall)),
         const SizedBox(height: 12),
         TextField(controller: _portal, decoration: const InputDecoration(labelText: 'Address of the Virgo portal (for the automatic login)', hintText: 'https://portal.example.org/login', border: OutlineInputBorder()), keyboardType: TextInputType.url, autocorrect: false),
@@ -334,7 +345,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ));
                     if (ok != true) return;
                   }
-                  state.saveSettings(serverUrl: _url!.text, token: _token!.text, portalUrl: _portal!.text, virgoSearchToken: _virgo!.text);
+                  state.saveSettings(serverUrl: _url!.text, token: _token!.text, portalUrl: _portal!.text, virgoSearchToken: _virgo!.text, bhtomToken: _bhtom!.text);
                   state.savePortalLogin(user: _user!.text, password: _pass!.text, auto: _auto!, certName: _cert!.text);
                   nav.pop();
                   state.sync();

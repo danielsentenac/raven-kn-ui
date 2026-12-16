@@ -462,6 +462,40 @@ void main() {
       expect(await s.requestSearch('FIX-KN-1', data: 'site', statistic: 'network'), contains('token is required'));
     });
 
+    test('a transient is sent to BHTOM with the user\'s own BHTOM token, on that request only', () async {
+      final posts = <(String, String?)>[];
+      final others = <String?>[];
+      var answer = http.Response('{"bhtom":{"optical":"FIX-KN-1","status":"created","target":"FIX-KN-1"}}', 200, headers: {'x-raven-kn': '1'});
+      final fixture = fixtureServer();
+      final s = make(client: () => MockClient((req) async {
+            if (req.method == 'POST') {
+              posts.add((req.url.path, req.headers['X-BHTOM-Token']));
+              return answer;
+            }
+            others.add(req.headers['X-BHTOM-Token']);
+            return fixture.get(req.url, headers: req.headers);
+          }));
+      s.saveSettings(serverUrl: 'http://server:8765', token: 'lvktok', portalUrl: '');
+      await s.sync();
+      expect(await s.sendToBhtom('FIX-KN-1'), contains('BHTOM token is not set'));
+      expect(posts, isEmpty); // nothing asked without a token
+      s.saveSettings(serverUrl: 'http://server:8765', token: 'lvktok', portalUrl: '', bhtomToken: ' mine ');
+      expect(s.bhtomToken, 'mine');
+      expect(await s.sendToBhtom('FIX-KN-1'), isNull);
+      expect(posts.single, ('/api/optical/FIX-KN-1/bhtom', 'mine'));
+      expect(others.every((h) => h == null), isTrue); // the readings never carry it
+      answer = http.Response('{"service":"raven-kn","error":"BHTOM refused this token"}', 403, headers: {'x-raven-kn': '1'});
+      expect(await s.sendToBhtom('FIX-KN-1'), 'BHTOM refused this token');
+      answer = http.Response('{"bhtom":{"status":"error","note":"BHTOM answered 500"}}', 200, headers: {'x-raven-kn': '1'});
+      expect(await s.sendToBhtom('FIX-KN-1'), contains('BHTOM answered 500'));
+      answer = http.Response('{"service":"raven-kn","error":"not found"}', 404, headers: {'x-raven-kn': '1'});
+      expect(await s.sendToBhtom('FIX-KN-1'), contains('older version'));
+      // carried by the settings file, and kept when the other settings are saved without it
+      expect(jsonDecode(s.exportSettings())['bhtom_token'], 'mine');
+      s.saveSettings(serverUrl: 'http://server:8765', token: 'lvktok', portalUrl: '');
+      expect(s.bhtomToken, 'mine');
+    });
+
     test('a refused token is reported as such', () async {
       final s = make(client: () => fixtureServer(token: 'another'));
       await s.sync();

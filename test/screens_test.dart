@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:raven_kn_logbook/main.dart';
 import 'package:raven_kn_logbook/src/archive.dart';
 import 'package:raven_kn_logbook/src/state.dart';
+import 'package:raven_kn_logbook/src/ui/bhtom.dart';
 import 'package:raven_kn_logbook/src/ui/candidates.dart';
 import 'package:raven_kn_logbook/src/ui/circulars.dart';
 import 'package:raven_kn_logbook/src/ui/reported.dart';
@@ -258,6 +259,33 @@ void main() {
       await t.tap(find.text('Brokers'));
       await t.pumpAndSettle();
       expect(find.text('The brokers have not been asked about this transient yet.'), findsOneWidget);
+    });
+    await shot(t, 'bhtom_not_sent', const CandidateScreen('SSS17a'), const Size(1300, 900), act: () async {
+      await t.tap(find.text('BHTOM'));
+      await t.pumpAndSettle();
+      expect(find.text('Not sent to BHTOM.'), findsOneWidget);
+      expect(find.text('Sending needs your own BHTOM token (Settings).'), findsOneWidget);
+      expect(find.text('Send to BHTOM'), findsNothing);
+    });
+    await shot(
+        t,
+        'bhtom_sent',
+        const Scaffold(
+            body: BhtomTab('AT2026abc', {
+          'optical': 'AT2026abc', 'status': 'created', 'target': 'AT2026abc', 'by': 'person', 'time': '2026-12-16T13:00:00.000Z',
+          'importance': 9.0, 'cadence': 1.0, 'url': 'https://bh-tom2.astrouw.edu.pl/targets/AT2026abc/',
+          'photometry_time': '2026-12-16T19:00:00.000Z',
+          'photometry': [
+            {'time': '2026-12-16T17:30:00.000Z', 'mjd': 61390.73, 'mag': 18.9, 'mag_err': 0.04, 'facility': 'ROAD', 'filter': 'GaiaSP/r', 'band': 'ps1::r', 'accepted': true},
+            {'time': '2026-12-16T18:30:00.000Z', 'mjd': 61390.77, 'mag': 19.8, 'mag_err': null, 'facility': 'LCO 1m', 'filter': 'g(ZTF)', 'band': 'ps1::g', 'accepted': false},
+          ]
+        })),
+        phone, act: () async {
+      expect(find.text('Sent as the target AT2026abc'), findsOneWidget);
+      expect(find.textContaining('by a person'), findsOneWidget);
+      expect(find.textContaining('2 points from BHTOM'), findsOneWidget);
+      expect(find.textContaining('ROAD (GaiaSP/r)  ·  accepted'), findsOneWidget);
+      expect(find.text('Send to BHTOM'), findsNothing); // sent once
     });
     await shot(
         t,

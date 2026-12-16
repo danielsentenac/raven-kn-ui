@@ -83,6 +83,34 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
+  /// The user's own token of the BHTOM network: needed to make an optical transient a BHTOM target.
+  String get bhtomToken => archive.meta('bhtom_token') ?? '';
+
+  /// What the server does with BHTOM by itself: reads back the photometry (`configured`),
+  /// and sends the new candidates (`automatic`). Null for a server that does not know BHTOM.
+  Map<String, dynamic>? get bhtomServer => (health?['bhtom'] as Map?)?.cast<String, dynamic>();
+
+  /// Asks the server to make the optical transient [optical] a target of the BHTOM network,
+  /// under the account of [bhtomToken]. The target is public to the BHTOM community.
+  /// Returns null when it is done (the local copy is then synced), else why not.
+  Future<String?> sendToBhtom(String optical) async {
+    if (bhtomToken.isEmpty) return 'Your BHTOM token is not set (Settings).';
+    final api = Api(serverUrl, token, client: clientFactory?.call(), virgoSearchToken: virgoSearchToken);
+    try {
+      final r = (await api.postJson('/api/optical/${Uri.encodeComponent(optical)}/bhtom', const {}, headers: {'X-BHTOM-Token': bhtomToken}))['bhtom'] as Map?;
+      if (r?['status'] == 'error') return 'BHTOM did not take it: ${r?['note'] ?? 'no reason given'}';
+    } on ApiException catch (e) {
+      return e.notFound ? 'This server does not send to BHTOM (older version), or does not know this transient.' : e.message;
+    } catch (e) {
+      return 'The request failed: $e';
+    } finally {
+      api.close();
+    }
+    archive.putDoc('optical/$optical', {...?archive.doc('optical/$optical'), 'stale': true}); // read again at the sync
+    await sync();
+    return null;
+  }
+
   /// Address the server mails about the candidates, as last saved; empty when none.
   String get alertEmail => archive.meta('alert_email') ?? '';
 
@@ -210,7 +238,7 @@ class AppState extends ChangeNotifier {
   /// Saves the settings. A local copy belongs to one server: with another
   /// server address, the copy of the previous one is removed, so that the
   /// data of two stores are never mixed.
-  void saveSettings({required String serverUrl, required String token, required String portalUrl, String? virgoSearchToken}) {
+  void saveSettings({required String serverUrl, required String token, required String portalUrl, String? virgoSearchToken, String? bhtomToken}) {
     if (wouldReplaceData(serverUrl)) {
       archive.clearData();
       batch = 0;
@@ -226,6 +254,7 @@ class AppState extends ChangeNotifier {
     archive.setMeta('server_url', serverUrl.trim());
     archive.setMeta('token', token.trim());
     if (virgoSearchToken != null) archive.setMeta('virgo_search_token', virgoSearchToken.trim());
+    if (bhtomToken != null) archive.setMeta('bhtom_token', bhtomToken.trim());
     archive.setMeta('portal_url', portalUrl.trim());
     conn = serverUrl.trim().isEmpty ? Conn.notConfigured : Conn.unknown;
     connMessage = '';
@@ -240,6 +269,7 @@ class AppState extends ChangeNotifier {
         'server_url': serverUrl,
         'token': token,
         'virgo_search_token': virgoSearchToken,
+        'bhtom_token': bhtomToken,
         'portal_url': portalUrl,
         'portal_cert_name': portalCertName,
         'portal_user': portalUser,
@@ -270,7 +300,7 @@ class AppState extends ChangeNotifier {
   /// [saveSettings], the local copy of another server is removed.
   void importSettings(Map<String, dynamic> d) {
     String str(String k) => d[k] is String ? d[k] as String : '';
-    saveSettings(serverUrl: str('server_url'), token: str('token'), portalUrl: str('portal_url'), virgoSearchToken: str('virgo_search_token'));
+    saveSettings(serverUrl: str('server_url'), token: str('token'), portalUrl: str('portal_url'), virgoSearchToken: str('virgo_search_token'), bhtomToken: str('bhtom_token'));
     savePortalLogin(user: str('portal_user'), password: str('portal_password'), auto: d['portal_auto'] != false, certName: str('portal_cert_name'));
     // what the server was asked from the device that wrote the file
     _setAlerts(str('alert_email').trim().toLowerCase(), d['alert_new'] == true, d['alert_updates'] == true);

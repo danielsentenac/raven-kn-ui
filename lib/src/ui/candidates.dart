@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../archive.dart';
 import '../followup.dart';
 import 'circulars.dart';
+import 'bhtom.dart';
 import 'common.dart';
 import 'history.dart';
 import 'logbook.dart';
@@ -253,7 +254,7 @@ class CandidateScreen extends StatelessWidget {
     // the circulars about the transient and about the alerts it is followed with (its burst)
     final keys = {'optical:$name', for (final m in ((fu?['members'] as List?) ?? const []).cast<Map>()) m['key'] as String};
     return DefaultTabController(
-      length: 6 + reportedCategories.length,
+      length: 7 + reportedCategories.length,
       child: Scaffold(
         appBar: AppBar(
           title: Text(followUp?['title'] as String? ?? 'Optical $name'),
@@ -265,6 +266,7 @@ class CandidateScreen extends StatelessWidget {
             const Tab(text: 'Sky'),
             for (final c in reportedCategories) Tab(text: reportedTitle(c)),
             const Tab(text: 'Brokers'),
+            const Tab(text: 'BHTOM'),
           ]),
         ),
         body: SelectionArea(
@@ -276,6 +278,7 @@ class CandidateScreen extends StatelessWidget {
           SkyView(focus: name),
           for (final c in reportedCategories) ReportedTab(keys, c),
           BrokersTab((doc['brokers'] as Map?)?.cast<String, dynamic>()),
+          BhtomTab(name, (doc['bhtom'] as Map?)?.cast<String, dynamic>()),
         ])),
       ),
     );

@@ -65,7 +65,7 @@ class Api {
     }
   }
 
-  Future<http.Response> _get(String path, {Map<String, dynamic>? post}) async {
+  Future<http.Response> _get(String path, {Map<String, dynamic>? post, Map<String, String>? headers}) async {
     if (base.isEmpty) throw ApiException(Conn.notConfigured, 'No server address set');
     final Uri uri;
     try {
@@ -79,6 +79,7 @@ class Api {
       ..headers['Authorization'] = 'Bearer $token'
       ..headers['Accept'] = 'application/json';
     if (virgoSearchToken.isNotEmpty) req.headers['X-Raven-KN-Virgo-Search'] = virgoSearchToken;
+    if (headers != null) req.headers.addAll(headers);
     if (post != null) {
       req.headers['Content-Type'] = 'application/json';
       req.body = jsonEncode(post);
@@ -138,8 +139,9 @@ class Api {
   Future<Uint8List> getBytes(String path) async => (await _get(path)).bodyBytes;
 
   /// Asks the server to do something; its answer, or an [ApiException] with its reason.
-  Future<Map<String, dynamic>> postJson(String path, Map<String, dynamic> body) async {
-    final r = await _get(path, post: body);
+  /// [headers]: sent with this request only (a token of another service the server passes on).
+  Future<Map<String, dynamic>> postJson(String path, Map<String, dynamic> body, {Map<String, String>? headers}) async {
+    final r = await _get(path, post: body, headers: headers);
     try {
       return jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
     } catch (_) {
