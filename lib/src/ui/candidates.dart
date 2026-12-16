@@ -23,6 +23,15 @@ class CandidatesScreen extends StatefulWidget {
 
 class _CandidatesScreenState extends State<CandidatesScreen> {
   bool all = false;
+  bool archived = false;
+
+  /// Whether a kilonova in [f] can still be seen fading (the server gives until when);
+  /// one ready for a targeted search, or with no date, stays current.
+  static bool _current(Map<String, dynamic> f, DateTime now) {
+    if (f['ready'] == true) return true;
+    final until = DateTime.tryParse('${f['current_until'] ?? ''}');
+    return until == null || now.isBefore(until);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,27 +43,52 @@ class _CandidatesScreenState extends State<CandidatesScreen> {
               padding: const EdgeInsets.all(24),
               child: Text(state.lastSync == null ? 'Nothing synced yet.' : 'No alert in the store yet.')));
     }
+    final now = DateTime.now().toUtc();
+    final days = state.archive.doc('followups')?['fade_days'] as num?;
+    final current = every.where((f) => _current(f, now)).toList();
+    final old = every.where((f) => !_current(f, now)).toList();
+    final shown = archived ? old : current;
     // those ready for a targeted search first, then newest first as the server gives them
     final list = [
-      ...every.where((f) => f['ready'] == true),
-      ...every.where((f) => f['ready'] != true && (all || f['candidate'] == true)),
+      ...shown.where((f) => f['ready'] == true),
+      ...shown.where((f) => f['ready'] != true && (all || f['candidate'] == true)),
     ];
-    final nCand = every.where((f) => f['candidate'] == true).length;
+    final nCand = shown.where((f) => f['candidate'] == true).length;
+    int cands(List<Map<String, dynamic>> l) => l.where((f) => f['candidate'] == true).length;
     return ListView(children: [
       Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
           child: Text(
               'A candidate is a follow-up that links two detection types, or has an optical transient confirmed as a '
               'kilonova, or a GW alert likely to involve a neutron star. '
+              '${days != null ? 'Current: a kilonova could still be seen fading, up to ${fmtNum(days)} days after the first alert '
+                  '(or ready for a targeted search); older ones are in the archive. ' : ''}'
               'As of the last sync${state.lastSync != null ? ', ${fmtTime(state.lastSync, seconds: false)} UTC' : ''}.',
               style: Theme.of(context).textTheme.bodySmall)),
+      Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: SegmentedButton<bool>(
+            segments: [
+              ButtonSegment(value: false, icon: const Icon(Icons.bolt), label: Text('Current (${cands(current)})')),
+              ButtonSegment(value: true, icon: const Icon(Icons.inventory_2_outlined), label: Text('Archive (${cands(old)})')),
+            ],
+            selected: {archived},
+            showSelectedIcon: false,
+            onSelectionChanged: (s) => setState(() => archived = s.first),
+          )),
       Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
           child: Wrap(spacing: 8, children: [
             ChoiceChip(label: Text('Candidates ($nCand)'), selected: !all, onSelected: (_) => setState(() => all = false)),
-            ChoiceChip(label: Text('All follow-ups (${every.length})'), selected: all, onSelected: (_) => setState(() => all = true)),
+            ChoiceChip(label: Text('All follow-ups (${shown.length})'), selected: all, onSelected: (_) => setState(() => all = true)),
           ])),
-      if (list.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('No follow-up is a candidate yet.')),
+      if (list.isEmpty)
+        Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(archived
+                ? 'Nothing in the archive${all ? '' : ' is a candidate'}.'
+                : 'No current follow-up${all ? '' : ' is a candidate'}: no alert in the last ${fmtNum(days ?? 6)} days. '
+                    'Older ones are in the archive.')),
       for (final f in list) _FollowUpTile(f),
     ]);
   }

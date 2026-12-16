@@ -524,6 +524,35 @@ void main() {
     expect(skyShare(0.05), '0.0079 deg2');
   });
 
+  testWidgets('a follow-up older than the fade window is in the archive, unless ready for a search', (t) async {
+    final st = AppState(Archive.memory());
+    final now = DateTime.now().toUtc();
+    Map<String, dynamic> fu(String name, Duration age, {bool ready = false}) => {
+          'id': 'optical:$name', 'name': name, 'title': 'Optical $name', 'origin': 'optical', 'origin_name': name,
+          'time': now.subtract(age).toIso8601String(), 'types': ['optical'], 'optical': name,
+          'reasons': ['optical transient confirmed as a kilonova (fading)'], 'candidate': true, 'notes': <String>[],
+          'too_far': false, 'ready': ready,
+          'members': [{'key': 'optical:$name', 'type': 'optical', 'id': name, 'name': name, 'time': now.subtract(age).toIso8601String()}],
+          'current_until': now.subtract(age).add(const Duration(days: 6)).toIso8601String(),
+        };
+    st.archive.putDoc('followups', {
+      'fade_days': 6,
+      'followups': [fu('KN-NEW', const Duration(days: 2)), fu('KN-OLD', const Duration(days: 9)),
+        fu('KN-OLD-READY', const Duration(days: 20), ready: true)],
+    });
+    await shot(t, 'candidates_current', const Scaffold(body: CandidatesScreen()), const Size(1000, 800), st: st, act: () async {
+      expect(find.text('Current (2)'), findsOneWidget);
+      expect(find.text('Archive (1)'), findsOneWidget);
+      expect(find.text('Optical KN-NEW'), findsOneWidget);
+      expect(find.text('Optical KN-OLD-READY'), findsOneWidget);
+      expect(find.text('Optical KN-OLD'), findsNothing);
+      await t.tap(find.text('Archive (1)'));
+      await t.pumpAndSettle();
+      expect(find.text('Optical KN-OLD'), findsOneWidget);
+      expect(find.text('Optical KN-NEW'), findsNothing);
+    });
+  });
+
   testWidgets('a transient ready for a search is announced until it is opened', (t) async {
     final s3 = AppState(Archive.memory(), clientFactory: () => fixtureServer());
     s3.saveSettings(serverUrl: 'http://server:8765', token: 'lvktok', portalUrl: 'https://portal.example/login');
