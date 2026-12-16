@@ -31,9 +31,18 @@ class _BhtomTabState extends State<BhtomTab> {
         context: context,
         builder: (ctx) => AlertDialog(
               title: const Text('Send to BHTOM'),
-              content: Text('${widget.name} becomes a target of the BHTOM network, under your BHTOM account: its name, position, '
-                  'date of first detection and the reasons that make it a candidate. This is public to the BHTOM community '
-                  'and is not undone from here.'),
+              content: SingleChildScrollView(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text('${widget.name} becomes a target of the BHTOM network, under your BHTOM account: its name, position, '
+                    'date of first detection and the message below. This is public to the BHTOM community '
+                    'and is not undone from here.'),
+                if (widget.advice?['message'] != null) ...[
+                  const SizedBox(height: 12),
+                  Text('Message to the observers', style: Theme.of(ctx).textTheme.titleSmall),
+                  const SizedBox(height: 4),
+                  SelectableText('${widget.advice!['message']}', style: Theme.of(ctx).textTheme.bodySmall),
+                ],
+              ])),
               actions: [
                 TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
                 FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Send')),
@@ -88,6 +97,11 @@ class _BhtomTabState extends State<BhtomTab> {
                               '${rec['importance'] != null ? '  ·  importance ${fmtNum(rec['importance'] as num?)}, cadence ${fmtNum(rec['cadence'] as num?)}' : ''}',
                       style: small?.copyWith(color: pal.ink2)),
                   if (rec['url'] != null) Text('${rec['url']}', style: small?.copyWith(color: pal.ink2)),
+                  if (rec['by'] != 'found' && rec['description'] != null) ...[
+                    const SizedBox(height: 8),
+                    Text('Message sent to the observers', style: small?.copyWith(fontWeight: FontWeight.w600)),
+                    Text('${rec['description']}', style: small),
+                  ],
                 ] else ...[
                   Text(
                       status == 'error'
@@ -99,6 +113,13 @@ class _BhtomTabState extends State<BhtomTab> {
                       style: small),
                   const SizedBox(height: 8),
                   if (widget.advice != null) _Advice(widget.advice!),
+                  if (widget.advice?['message'] != null)
+                    Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('Message that goes with it, to the observers', style: small?.copyWith(fontWeight: FontWeight.w600)),
+                          Text('${widget.advice!['message']}', style: small),
+                        ])),
                   if (state.bhtomToken.isEmpty)
                     Text('Sending needs your own BHTOM token (Settings).', style: small)
                   else

@@ -292,6 +292,7 @@ void main() {
         const Scaffold(
             body: BhtomTab('AT2026abc', null, advice: {
           'send': true, 'summary': 'Worth sending: GW alert S250101a likely to involve a neutron star.', 'importance': 10.0, 'cadence': 0.25,
+          'message': 'RAVEN-KN asks for a follow-up of AT2026abc, a kilonova candidate. KNOWN: first detected 2026-12-15 12:00 UTC at 18.2 (r). MISSING: a second epoch at least 6 hours after the first, to measure the fading; a spectrum to classify it.',
           'checks': [
             {'key': 'bright', 'label': 'Bright enough', 'ok': true, 'detail': '18.2 at its last detection (limit 20.5)'},
             {'key': 'reason', 'label': 'A reason to follow it', 'ok': true, 'detail': 'GW alert S250101a likely to involve a neutron star'},
@@ -300,6 +301,8 @@ void main() {
         phone, act: () async {
       expect(find.textContaining('Worth sending: GW alert S250101a'), findsOneWidget);
       expect(find.textContaining('importance 10 of 10, cadence 0.25'), findsOneWidget);
+      expect(find.text('Message that goes with it, to the observers'), findsOneWidget);
+      expect(find.textContaining('MISSING: a second epoch at least 6 hours'), findsOneWidget);
     });
     await shot(
         t,
@@ -325,6 +328,7 @@ void main() {
             body: BhtomTab('AT2026abc', {
           'optical': 'AT2026abc', 'status': 'created', 'target': 'AT2026abc', 'by': 'person', 'time': '2026-12-16T13:00:00.000Z',
           'importance': 9.0, 'cadence': 1.0, 'url': 'https://bh-tom2.astrouw.edu.pl/targets/AT2026abc/',
+          'description': 'RAVEN-KN asks for a follow-up of AT2026abc, a kilonova candidate. KNOWN: first detected. MISSING: a spectrum to classify it.',
           'photometry_time': '2026-12-16T19:00:00.000Z',
           'photometry': [
             {'time': '2026-12-16T17:30:00.000Z', 'mjd': 61390.73, 'mag': 18.9, 'mag_err': 0.04, 'facility': 'ROAD', 'filter': 'GaiaSP(r)', 'band': 'ps1::r', 'accepted': true},
@@ -334,6 +338,7 @@ void main() {
         })),
         phone, act: () async {
       expect(find.text('Sent as the target AT2026abc'), findsOneWidget);
+      expect(find.text('Message sent to the observers'), findsOneWidget);
       expect(find.textContaining('by a person'), findsOneWidget);
       expect(find.textContaining('2 points from BHTOM since its first detection'), findsOneWidget);
       expect(find.textContaining('1 earlier point from the survey archives'), findsOneWidget);
